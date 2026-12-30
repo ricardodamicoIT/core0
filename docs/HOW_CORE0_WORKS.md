@@ -1,24 +1,33 @@
-# Core 0 Explained in 3 Minutes: How Every Piece Fits Together
+# Modular Bus Models & Core 0 Explained in 3 Minutes
 
-> **TL;DR:** Instead of forcing one giant 70-billion-parameter neural network to memorize facts, guess arithmetic, and copy code by hand, **Core 0** pairs a tiny **`~275 MB` Q4 looped reasoning trunk** (`Core0-500M`) with deterministic **`54 µs` C++17 primitives**, **zero-VRAM INT4 lookup tables**, and **hot-swappable domain packs** over one fixed bus (`Core0 Bus ABI v1`).
+> **TL;DR:** A **Modular Bus Model (MBM)** replaces monolithic "one giant block of weights" LLMs with a motherboard-style architecture built around a standardized internal bus: a compact reasoning core, a deterministic native code bus, a zero-VRAM host-RAM memory bus, and plug-in expansion sockets. **Core 0** (`Core0-500M` + `Core0 Bus ABI v1`) is the first open-source implementation — pairing a **`~275 MB` Q4 looped reasoning core** with **`54 µs` C++17 primitives**, **zero-VRAM INT4 Engram tables**, and **hot-swappable domain packs**.
 
 ---
 
-## 1. The Big Picture — Stop Burning Neural Weights on C++'s Job
+## 1. What is a Modular Bus Model (MBM)? — And How Core 0 Builds It
 
-![Core 0 — Fusion of C++ Code & Neural Weights](images/01_big_picture.jpg)
-
-Traditional monolithic LLMs (30B–70B+ parameters) spend most of their GPU VRAM acting as a fuzzy, lossy hard drive:
+Monolithic LLMs (30B–70B+ parameters) force one giant block of weights to memorize facts, guess arithmetic, juggle long context, and hold every domain specialty at once:
 
 - **Memorizing facts and API syntax inside floating-point weights**, where every new skill requires retraining or fine-tuning the whole monolith.
 - **Guessing arithmetic and symbolic math token by token**, burning hundreds of reasoning tokens on calculations a CPU finishes in microseconds.
 - **Re-generating long code blocks and quotes from memory**, risking silent typos and wasting attention bandwidth.
 
-**Core 0 flips that design.** Roughly **92%** of `Core0-500M`'s `~468M` parameters (`~275 MB` at Q4) are dedicated purely to **reasoning, planning, and control**. Everything deterministic or table-shaped moves out of the trunk into three clean companions:
+A **Modular Bus Model (MBM)** flips that design by working like a **computer motherboard** built around a **standardized internal bus**:
 
-1. **Real-Time `<c>` C++17 Coprocessor (`54 µs`):** Runs sandboxed exact math (`m.*`), offline BM25 docs (`kb.*`), codebase symbol navigation (`sym.*`), byte-exact context copying (`<ptr>`), and call-stack KV eviction (`<frame>/<ret>`).
-2. **Zero-VRAM INT4 Engram Memory (`Arm F3`):** Streams `576 MB` core + `1–4 GB` domain n-gram tables directly from system RAM (`0 B` GPU VRAM during CPU offload), saving **`> 25%`** pretraining tokens at `0.00e+00` INT4 quantization error.
-3. **Plug-in Domain MoE Sidecars (`Core0 Bus ABI v1`):** Hot-swappable `228M–1.5B` sparse MoE specialists (`~28M–100M` active parameters) that snap into 4 fixed sockets on the frozen trunk without retraining it.
+1. **A Compact Reasoning Core** — small, fast neural weights devoted almost entirely to thinking, planning, and synthesis.
+2. **A Deterministic Code Bus** — compiled native code (C++) runs inline in microseconds for exact math, offline lookups, memory eviction, and verbatim copying instead of making neural weights guess.
+3. **A Zero-VRAM Memory Bus** — massive external factual lookup tables streamed directly from host RAM with zero GPU VRAM cost.
+4. **Plug-In Expansion Sockets** — standardized hidden-state sockets where hot-swappable specialist modules (Coding, STEM, Prose, custom domains) and safety/style controllers snap in and out **without ever retraining the base core**.
+
+### Our Open Implementation: Core 0 (`Core0-500M` + `Core0 Bus ABI v1`)
+
+![Core 0 — Fusion of C++ Code & Neural Weights](images/01_big_picture.jpg)
+
+In **Core 0**, roughly **92%** of `Core0-500M`'s `~468M` parameters (`~275 MB` at Q4) are dedicated purely to **reasoning, planning, and synthesis**. Everything deterministic, table-shaped, or domain-specific attaches cleanly over **`Core0 Bus ABI v1`**:
+
+1. **Real-Time `<c>` C++17 Code Bus (`54 µs`):** Runs sandboxed exact math (`m.*`), offline BM25 docs (`kb.*`), codebase symbol navigation (`sym.*`), byte-exact context copying (`<ptr>`), and call-stack KV eviction (`<frame>/<ret>`).
+2. **Zero-VRAM INT4 Engram Memory Bus (`Arm F3`):** Streams `576 MB` core + `1–4 GB` domain n-gram tables directly from host RAM (`0 B` GPU VRAM during CPU offload), saving **`> 25%`** pretraining tokens at `0.00e+00` INT4 quantization error.
+3. **Plug-In Domain MoE Expansion Sockets (`Core0 Bus ABI v1`):** Hot-swappable `228M–1.5B` sparse MoE specialists (`~28M–100M` active parameters) and `13 KB` style/guardrail vectors that snap into 4 fixed sockets on the frozen core without retraining it.
 
 ---
 

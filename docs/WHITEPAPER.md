@@ -2,11 +2,16 @@
 
 > Looking for the 60-second overview? See the [**Main Landing Page**](../README.md) or the plain-English [**3-Minute Visual Guide**](HOW_CORE0_WORKS.md).
 
-**Core 0** is a 100% open-source (`Apache-2.0`) neuro-symbolic **Code-Weights** model family built on a simple thesis: **stop burning billions of neural parameters on memorization, exact arithmetic, verbatim copying, and lookup tables.**
+**Core 0** is the first 100% open-source (`Apache-2.0`) implementation of a **Modular Bus Model (MBM)** — an AI architecture organized like a **computer motherboard** around a **standardized internal bus** instead of forcing one monolithic block of weights to memorize facts, guess arithmetic, juggle long context, and hold every specialty at once:
+
+1. **A Compact Reasoning Core** — small, fast neural weights devoted almost entirely to thinking, planning, and synthesis.
+2. **A Deterministic Code Bus** — compiled native code (C++) runs inline in microseconds for exact math, lookups, memory eviction, and verbatim copying instead of making neural weights guess.
+3. **A Zero-VRAM Memory Bus** — massive external factual lookup tables streamed directly from host RAM with zero GPU VRAM cost.
+4. **Plug-In Expansion Sockets** — standardized hidden-state sockets where hot-swappable specialist modules (Coding, STEM, Prose, custom domains) and safety/style controllers snap in and out without ever retraining the base core.
 
 ![Core 0 — Fusion of C++ Code & Neural Weights](images/01_big_picture.jpg)
 
-Instead of scaling a monolithic dense transformer to memorize everything in its weights, Core 0 fuses a compact **`~468M`-parameter (`~275 MB` Q4) looped `2+4+2` (`H=2304`) reasoning trunk** directly with deterministic native C++17 primitives and hot-swappable domain modules over an immutable **`Core0 Bus ABI v1`** (`uint16`, `65,536`-token vocabulary):
+Realizing this MBM blueprint, **Core 0** fuses a compact **`~468M`-parameter (`~275 MB` Q4) looped `2+4+2` (`H=2304`) reasoning core** directly with deterministic native C++17 primitives, zero-VRAM host-RAM memory tables, and hot-swappable domain modules over an immutable **`Core0 Bus ABI v1`** (`uint16`, `65,536`-token vocabulary):
 
 - **`54 µs` Native C++17 `<c>` Coprocessor REPL (`m.*` / `kb.*` / `sym.*`):** Sandboxed exact rational/BigInt/symbolic math, sub-millisecond offline BM25 knowledge lookup, and static codebase symbol navigation with inline `=>` observations.
 - **Zero-VRAM INT4 Engrams (`Arm F3`):** Post-Prelude Layer-2 multi-head context-gated n-gram memory (`4×8d` + offline cross-doc `df >= 3` Bloom admission) that exports bit-exact packed INT4 (`16 B / 32d`, `0.00e+00` quantization error) and saves **`> 25%`** pretraining tokens at `+3.72%` step overhead.
