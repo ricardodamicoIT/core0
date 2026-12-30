@@ -134,6 +134,7 @@ Core 0 is designed so independent contributors and community labs can run **repe
 
 ## Where to Go Next
 
-- **Main Repository, Silicon Reports & CPU Quickstart:** [`README.md`](../README.md)
+- **1,000-ft Overview:** [`README.md`](../README.md)
+- **Full Technical Details, Silicon Gate Scorecards & CPU Quickstart:** [`docs/WHITEPAPER.md`](WHITEPAPER.md)
 - **Live Day-1 Evaluation Receipt:** [`docs/day_001_eval.json`](day_001_eval.json)
 - **HuggingFace Tokenizer, Manifests & Milestone Weights:** [`rkcth/Core0-500M-dev`](https://huggingface.co/rkcth/Core0-500M-dev)
