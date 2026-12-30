@@ -127,7 +127,7 @@ g++ -std=c++17 -O1 -g -Wall -Wextra -Werror \
 ### 2. Run the Python Unit Suites (`<c>` REPL, `core0-guard-forge`, Tier-3 Trigger)
 
 ```bash
-pip install pytest numpy pyyaml tokenizers
+pip install pytest numpy pyyaml sympy "tokenizers>=0.20,<1.0"
 pytest -v \
   core0_lab/test_coproc_c_repl.py \
   core0_lab/guard_forge/test_guard_forge.py \
