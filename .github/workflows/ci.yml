@@ -1,0 +1,53 @@
+name: Core 0 CPU Verification CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  cpp17-asan-ubsan-lsan:
+    name: C++17 <c> REPL & Primitives (ASan + UBSan + LSan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run C++17 <c> REPL test suite under ASan+UBSan+LSan
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Werror \
+            -fsanitize=address,undefined,leak -fno-omit-frame-pointer \
+            core0_lab/fusion_primitives/coproc_c_cpp/coproc_c.cpp \
+            core0_lab/fusion_primitives/coproc_c_cpp/coproc_c_num.cpp \
+            core0_lab/fusion_primitives/coproc_c_cpp/test_coproc_c.cpp \
+            -o /tmp/test_coproc_c_asan
+          /tmp/test_coproc_c_asan
+          rm -f /tmp/test_coproc_c_asan
+      - name: Build and run C++17 ShadowLexer & ptr_relexer tests under ASan+UBSan+LSan
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Werror \
+            -fsanitize=address,undefined,leak -fno-omit-frame-pointer \
+            core0_lab/fusion_primitives/shadow_lexer.cpp \
+            core0_lab/fusion_primitives/ptr_relexer.cpp \
+            core0_lab/fusion_primitives/test_cpp_primitives.cpp \
+            -o /tmp/test_cpp_primitives_asan
+          /tmp/test_cpp_primitives_asan core0_lab/tokenizer_64k/core0_64k_tokenizer.json
+          rm -f /tmp/test_cpp_primitives_asan
+
+  python-unit-tests:
+    name: Python Unit Tests (<c> REPL, core0-guard-forge, Tier-3 Trigger)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install lightweight CPU test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest numpy pyyaml sympy tokenizers
+      - name: Run <c> REPL, guard-forge, and Tier-3 trigger test suites
+        run: |
+          pytest -v \
+            core0_lab/test_coproc_c_repl.py \
+            core0_lab/guard_forge/test_guard_forge.py \
+            core0_lab/tier3_trigger/test_tier3_trigger.py

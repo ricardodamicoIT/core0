@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "experiment": "gate3a_v3_streaming_qknorm_ptr_copy",
+  "device_name": "AMD Radeon AI PRO R9700",
+  "unique_train_spans": 24000,
+  "val_examples": 500,
+  "total_steps": 1500,
+  "train_elapsed_sec": 235.73,
+  "nan_count": 0,
+  "peak_allocated_gib": 9.3956,
+  "peak_reserved_gib": 10.3359,
+  "num_alloc_retries": 0,
+  "pure_cpp_relexer_us": 1.184,
+  "final_val": {
+    "step": 1500,
+    "unique_spans_seen": 24000,
+    "train_loss": 1.7439,
+    "exact_byte_copy_acc_pct": 3.8,
+    "exact_span_match_pct": 3.8,
+    "token_span_f1_pct": 71.37,
+    "cpp_relexer_seam_roundtrip_pct": 100.0,
+    "mean_gpu_ptr_head_ms_per_sample": 4.4904
+  },
+  "trajectory": [
+    {
+      "step": 300,
+      "unique_spans_seen": 4800,
+      "train_loss": 4.1162,
+      "exact_byte_copy_acc_pct": 0.8,
+      "exact_span_match_pct": 0.8,
+      "token_span_f1_pct": 26.94,
+      "cpp_relexer_seam_roundtrip_pct": 100.0,
+      "mean_gpu_ptr_head_ms_per_sample": 5.1366
+    },
+    {
+      "step": 600,
+      "unique_spans_seen": 9600,
+      "train_loss": 2.2085,
+      "exact_byte_copy_acc_pct": 2.2,
+      "exact_span_match_pct": 2.2,
+      "token_span_f1_pct": 64.95,
+      "cpp_relexer_seam_roundtrip_pct": 100.0,
+      "mean_gpu_ptr_head_ms_per_sample": 4.9618
+    },
+    {
+      "step": 900,
+      "unique_spans_seen": 14400,
+      "train_loss": 1.823,
+      "exact_byte_copy_acc_pct": 3.2,
+      "exact_span_match_pct": 3.2,
+      "token_span_f1_pct": 66.58,
+      "cpp_relexer_seam_roundtrip_pct": 100.0,
+      "mean_gpu_ptr_head_ms_per_sample": 4.3877
+    },
+    {
+      "step": 1200,
+      "unique_spans_seen": 19200,
+      "train_loss": 1.7645,
+      "exact_byte_copy_acc_pct": 4.2,
+      "exact_span_match_pct": 4.2,
+      "token_span_f1_pct": 70.04,
+      "cpp_relexer_seam_roundtrip_pct": 100.0,
+      "mean_gpu_ptr_head_ms_per_sample": 4.4043
+    },
+    {
+      "step": 1500,
+      "unique_spans_seen": 24000,
+      "train_loss": 1.7439,
+      "exact_byte_copy_acc_pct": 3.8,
+      "exact_span_match_pct": 3.8,
+      "token_span_f1_pct": 71.37,
+      "cpp_relexer_seam_roundtrip_pct": 100.0,
+      "mean_gpu_ptr_head_ms_per_sample": 4.4904
+    }
+  ],
+  "verdict": "FAIL"
+}

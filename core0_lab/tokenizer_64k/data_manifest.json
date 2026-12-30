@@ -1,0 +1,668 @@
+{
+  "schema_version": "1.0.0",
+  "project": "Core 0 — Open Neuro-Symbolic Code-Weights Model Family",
+  "core0_bus_abi": "v1",
+  "manifest_license": "Apache-2.0",
+  "generated_at_utc": "2026-12-29T20:44:02Z",
+  "reproducibility": {
+    "cpu_only_tokenizer_build": true,
+    "exact_uint16_vocab": true,
+    "vocab_size": 65536,
+    "reserved_control_range": [
+      65472,
+      65535
+    ],
+    "deterministic_seeds": {
+      "tokenizer_bpe_min_frequency": 2,
+      "pretraining_data_shuffle_seed": 20261229,
+      "sft_pack_seed": 20261230
+    }
+  },
+  "artifacts": {
+    "tokenizer": {
+      "file": "core0_64k_tokenizer.json",
+      "license": "Apache-2.0",
+      "vocab_size": 65536,
+      "bytes": 2128317,
+      "sha256": "1650bcd16d8ecf9c1705373b1e569c8c4d008b0ba06c3b8940175535fac1db6c"
+    },
+    "canonical_lut_bin": {
+      "file": "code_safe_canonical_lut.bin",
+      "license": "Apache-2.0",
+      "dtype": "uint32_le",
+      "entries": 65536,
+      "bytes": 262144,
+      "sha256": "68535e258e28fb6f2824c737bddcc171e7ae8f67f0be23f8e4fe7103df02c3f8",
+      "unique_canonical_keys": 60610,
+      "vocab_compression_pct": 7.516,
+      "effective_engram_bigram_key_reduction_pct": 14.468,
+      "effective_engram_trigram_key_reduction_pct": 20.897,
+      "operator_collisions": 0,
+      "case_collisions": 0
+    },
+    "canonical_lut_json": {
+      "file": "code_safe_canonical_lut.json",
+      "license": "Apache-2.0",
+      "sha256": "3201b03903b147b9e1eaa8b662cc6a8b740e3a86ab3cd9bda732226f5d83c42e"
+    },
+    "sealed_vault_firewall_index": {
+      "file": "sealed_vault_signatures.bin.zst",
+      "license": "Apache-2.0",
+      "bytes": 9492914,
+      "sha256": "b0ffb88904cfb1c342c266566a8ae817b8d368cfcbb54477984548bda6e34ece",
+      "contains_raw_text": false
+    }
+  },
+  "license_policy": {
+    "core0_code_weights_tokenizer_lut_traces": "Apache-2.0",
+    "upstream_shard_spdx_preserved": true,
+    "allowed_prose_stem_spdx": [
+      "Public-Domain",
+      "CC0-1.0",
+      "CC-BY-4.0",
+      "CC-BY-SA-3.0",
+      "CC-BY-SA-4.0",
+      "ODC-By-1.0",
+      "Apache-2.0"
+    ],
+    "allowed_code_spdx": [
+      "MIT",
+      "Apache-2.0",
+      "BSD-3-Clause",
+      "BSD-2-Clause",
+      "ISC",
+      "Unlicense",
+      "CC0-1.0",
+      "0BSD",
+      "Zlib",
+      "BSL-1.0"
+    ],
+    "prohibited_licenses": [
+      "GPL-*",
+      "AGPL-*",
+      "LGPL-*",
+      "CC-BY-NC-*",
+      "CC-BY-ND-*",
+      "Proprietary",
+      "Unknown"
+    ],
+    "gpl_agpl_lgpl_records": 0,
+    "cc_nc_nd_records": 0,
+    "notes": "Per Carbon P1-4, raw upstream shards preserve their exact upstream SPDX licenses (e.g. CC-BY-SA-4.0 for Wikipedia/StackExchange); Core 0 code, weights, 64K tokenizer, canonical LUT, manifests, and our edited <c> v2 reasoning traces are released under Apache-2.0."
+  },
+  "sealed_vault_verification": {
+    "firewall_script": "sealed_vault_firewall.py",
+    "signature_index_sha256": "b0ffb88904cfb1c342c266566a8ae817b8d368cfcbb54477984548bda6e34ece",
+    "detection_layers": [
+      "BLAKE2b-128 exact normalized document hash",
+      "BLAKE2b-64 sliding 13-word n-gram hash",
+      "BLAKE2b-64 sliding 5-content-word paraphrase hash (>=2 distinct hits)"
+    ],
+    "protected_vault_suites": [
+      "BigCodeBench-Hard (148)",
+      "LiveCodeBench v1-v6 (1,055)",
+      "AIME 2024 (30)",
+      "AIME 2025 (30)",
+      "MBPP+ (378)",
+      "IFEval (541)",
+      "BFCL v3 (1,240)",
+      "MMLU-Pro (12,032)",
+      "GSM8K test (1,319)"
+    ],
+    "tokenizer_corpus_docs_accepted": 19452,
+    "tokenizer_corpus_docs_rejected_by_firewall": 103,
+    "overlap_rate": 0.0
+  },
+  "tokenizer_training_corpus": {
+    "summary": {
+      "bytes_utf8": 229168829,
+      "megabytes_utf8": 218.55,
+      "accepted_docs": 19452,
+      "license_rejected_docs": 340,
+      "firewall_rejected_docs": 103,
+      "sealed_vault_overlap_rate": 0.0
+    },
+    "domain_breakdown": {
+      "human_prose_en": {
+        "slices": 4,
+        "accepted_docs": 2883,
+        "license_rejected_docs": 9,
+        "firewall_rejected_docs": 8,
+        "bytes_utf8": 75641941,
+        "share_pct": 33.01,
+        "megabytes_utf8": 72.14
+      },
+      "permissive_code": {
+        "slices": 10,
+        "accepted_docs": 10015,
+        "license_rejected_docs": 331,
+        "firewall_rejected_docs": 52,
+        "bytes_utf8": 69396137,
+        "share_pct": 30.28,
+        "megabytes_utf8": 66.18
+      },
+      "math_stem": {
+        "slices": 2,
+        "accepted_docs": 3852,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 42,
+        "bytes_utf8": 29399901,
+        "share_pct": 12.83,
+        "megabytes_utf8": 28.04
+      },
+      "multilingual_prose": {
+        "slices": 6,
+        "accepted_docs": 2693,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 1,
+        "bytes_utf8": 52633371,
+        "share_pct": 22.97,
+        "megabytes_utf8": 50.2
+      },
+      "control_formatting": {
+        "slices": 1,
+        "accepted_docs": 9,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 0,
+        "bytes_utf8": 2097479,
+        "share_pct": 0.92,
+        "megabytes_utf8": 2.0
+      }
+    },
+    "slices": [
+      {
+        "slice_id": "prose_en_gutenberg",
+        "domain": "human_prose_en",
+        "repo_id": "common-pile/project_gutenberg_filtered",
+        "revision": "3cdf6879c807f4e4e063f2ceb23bc268d8c29ab7",
+        "remote_file": "project_gutenberg-dolma-0000.json.gz",
+        "spdx_license": "Public-Domain",
+        "accepted_docs": 466,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 1,
+        "bytes_utf8": 29425637,
+        "slice_sha256": "0f58736a94a92f036b515fd7cc3cb0a86d686d45e684ba4ed3c155edc2d722a1",
+        "elapsed_sec": 10.34
+      },
+      {
+        "slice_id": "prose_en_libretexts",
+        "domain": "human_prose_en",
+        "repo_id": "common-pile/libretexts_filtered",
+        "revision": "70388bca52b4a93515e14b1d56618fd7944988fd",
+        "remote_file": "libretexts-0000.json.gz",
+        "spdx_license": "CC-BY-4.0 / CC-BY-SA-4.0",
+        "accepted_docs": 1012,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 3,
+        "bytes_utf8": 12609650,
+        "slice_sha256": "1b689045d15f05d47ed3bb6af8ce3fc622c973d47907ae17e60b37ffa6f602f4",
+        "elapsed_sec": 4.09
+      },
+      {
+        "slice_id": "prose_en_pes2o_ccby",
+        "domain": "human_prose_en",
+        "repo_id": "common-pile/peS2o",
+        "revision": "2caeba1585aaafa3c965410d80af85b09ed11cd9",
+        "remote_file": "v0/documents/peS2o-0000.json.gz",
+        "spdx_license": "CC-BY-4.0",
+        "accepted_docs": 350,
+        "license_rejected_docs": 9,
+        "firewall_rejected_docs": 3,
+        "bytes_utf8": 10518828,
+        "slice_sha256": "5da4044555dcf5214437f91c48df993c687bbfe99cb9b3a1458ebfcb94a9e8e1",
+        "elapsed_sec": 2.99
+      },
+      {
+        "slice_id": "prose_en_wikipedia",
+        "domain": "human_prose_en",
+        "repo_id": "wikimedia/wikipedia",
+        "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+        "remote_file": "20231101.en/train-00000-of-00041.parquet",
+        "spdx_license": "CC-BY-SA-4.0",
+        "accepted_docs": 1055,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 1,
+        "bytes_utf8": 23087826,
+        "slice_sha256": "99681984825b58c91431429ea1b61ec936e6151fc9195b3d0813e551ad31edda",
+        "elapsed_sec": 7.55
+      },
+      {
+        "slice_id": "code_python",
+        "domain": "permissive_code",
+        "repo_id": "bigcode/the-stack-smol-xl",
+        "revision": "e782ebf35c7e4cafccb08ca680b0a76706533067",
+        "remote_file": "data/python/data.json",
+        "spdx_license": "Permissive-OSS (MIT/Apache-2.0/BSD/ISC/CC0)",
+        "accepted_docs": 2143,
+        "license_rejected_docs": 49,
+        "firewall_rejected_docs": 24,
+        "bytes_utf8": 14690392,
+        "slice_sha256": "2c66149d66803b59f17fdb7493925b6b1b42c02b3e3eea82e5beaae4bfb7226d",
+        "elapsed_sec": 4.12
+      },
+      {
+        "slice_id": "code_cpp",
+        "domain": "permissive_code",
+        "repo_id": "bigcode/the-stack-smol-xl",
+        "revision": "e782ebf35c7e4cafccb08ca680b0a76706533067",
+        "remote_file": "data/c++/data.json",
+        "spdx_license": "Permissive-OSS (MIT/Apache-2.0/BSD/ISC/CC0)",
+        "accepted_docs": 1172,
+        "license_rejected_docs": 47,
+        "firewall_rejected_docs": 7,
+        "bytes_utf8": 12588500,
+        "slice_sha256": "ed2e66b297639e105e81f2ee2a1ac12d88a65463f8426460863422aafa8d0c69",
+        "elapsed_sec": 4.72
+      },
+      {
+        "slice_id": "code_rust",
+        "domain": "permissive_code",
+        "repo_id": "bigcode/the-stack-smol-xl",
+        "revision": "e782ebf35c7e4cafccb08ca680b0a76706533067",
+        "remote_file": "data/rust/data.json",
+        "spdx_license": "Permissive-OSS (MIT/Apache-2.0/BSD/ISC/CC0)",
+        "accepted_docs": 1132,
+        "license_rejected_docs": 16,
+        "firewall_rejected_docs": 6,
+        "bytes_utf8": 10492147,
+        "slice_sha256": "fc5c46b855d61568849eb5955ca16010bb99be4c71fb5ec33aeef9eb834ed980",
+        "elapsed_sec": 4.59
+      },
+      {
+        "slice_id": "code_typescript",
+        "domain": "permissive_code",
+        "repo_id": "bigcode/the-stack-smol-xl",
+        "revision": "e782ebf35c7e4cafccb08ca680b0a76706533067",
+        "remote_file": "data/typescript/data.json",
+        "spdx_license": "Permissive-OSS (MIT/Apache-2.0/BSD/ISC/CC0)",
+        "accepted_docs": 1527,
+        "license_rejected_docs": 36,
+        "firewall_rejected_docs": 5,
+        "bytes_utf8": 8410525,
+        "slice_sha256": "146cc9371c12515eeb08d6577ba0ff95eebcfc009cd305c5d82fe233f6a9651b",
+        "elapsed_sec": 2.98
+      },
+      {
+        "slice_id": "code_sql",
+        "domain": "permissive_code",
+        "repo_id": "bigcode/the-stack-smol-xl",
+        "revision": "e782ebf35c7e4cafccb08ca680b0a76706533067",
+        "remote_file": "data/sql/data.json",
+        "spdx_license": "Permissive-OSS (MIT/Apache-2.0/BSD/ISC/CC0)",
+        "accepted_docs": 685,
+        "license_rejected_docs": 48,
+        "firewall_rejected_docs": 2,
+        "bytes_utf8": 5273744,
+        "slice_sha256": "cd58941179cdc06ee40ebe850e18706d05eeb801cf43d02867e94e2f01e62422",
+        "elapsed_sec": 4.08
+      },
+      {
+        "slice_id": "code_c",
+        "domain": "permissive_code",
+        "repo_id": "bigcode/the-stack-smol-xl",
+        "revision": "e782ebf35c7e4cafccb08ca680b0a76706533067",
+        "remote_file": "data/c/data.json",
+        "spdx_license": "Permissive-OSS (MIT/Apache-2.0/BSD/ISC/CC0)",
+        "accepted_docs": 635,
+        "license_rejected_docs": 47,
+        "firewall_rejected_docs": 2,
+        "bytes_utf8": 5250871,
+        "slice_sha256": "7f68024210f6af609bf81b155ce31e0d91797f25bc7fad6fedc5062e9f3cd258",
+        "elapsed_sec": 2.62
+      },
+      {
+        "slice_id": "code_go",
+        "domain": "permissive_code",
+        "repo_id": "bigcode/the-stack-smol-xl",
+        "revision": "e782ebf35c7e4cafccb08ca680b0a76706533067",
+        "remote_file": "data/go/data.json",
+        "spdx_license": "Permissive-OSS (MIT/Apache-2.0/BSD/ISC/CC0)",
+        "accepted_docs": 544,
+        "license_rejected_docs": 3,
+        "firewall_rejected_docs": 0,
+        "bytes_utf8": 4204783,
+        "slice_sha256": "890293c5f1bd8cf0784e7d2049c28f83aa8d9560182d0cc53424aefc06a17614",
+        "elapsed_sec": 1.97
+      },
+      {
+        "slice_id": "code_shell",
+        "domain": "permissive_code",
+        "repo_id": "bigcode/the-stack-smol-xl",
+        "revision": "e782ebf35c7e4cafccb08ca680b0a76706533067",
+        "remote_file": "data/shell/data.json",
+        "spdx_license": "Permissive-OSS (MIT/Apache-2.0/BSD/ISC/CC0)",
+        "accepted_docs": 1304,
+        "license_rejected_docs": 44,
+        "firewall_rejected_docs": 1,
+        "bytes_utf8": 3147887,
+        "slice_sha256": "00f48cb5426aa6ff0b879f9c8749e4c397ce78c521684ea9f6319497e12421f9",
+        "elapsed_sec": 1.21
+      },
+      {
+        "slice_id": "code_javascript",
+        "domain": "permissive_code",
+        "repo_id": "bigcode/the-stack-smol-xl",
+        "revision": "e782ebf35c7e4cafccb08ca680b0a76706533067",
+        "remote_file": "data/javascript/data.json",
+        "spdx_license": "Permissive-OSS (MIT/Apache-2.0/BSD/ISC/CC0)",
+        "accepted_docs": 413,
+        "license_rejected_docs": 13,
+        "firewall_rejected_docs": 4,
+        "bytes_utf8": 3187323,
+        "slice_sha256": "de53dde6512337e6ee6e5b604c0621221b6181121658366d02da420877207036",
+        "elapsed_sec": 2.65
+      },
+      {
+        "slice_id": "code_markdown",
+        "domain": "permissive_code",
+        "repo_id": "bigcode/the-stack-smol-xl",
+        "revision": "e782ebf35c7e4cafccb08ca680b0a76706533067",
+        "remote_file": "data/markdown/data.json",
+        "spdx_license": "Permissive-OSS (MIT/Apache-2.0/BSD/ISC/CC0)",
+        "accepted_docs": 460,
+        "license_rejected_docs": 28,
+        "firewall_rejected_docs": 1,
+        "bytes_utf8": 2149965,
+        "slice_sha256": "c0891cd590321883e92e1115be61c73afb77a045786bf4f1a96a012625dd5115",
+        "elapsed_sec": 1.36
+      },
+      {
+        "slice_id": "math_arxiv_latex",
+        "domain": "math_stem",
+        "repo_id": "common-pile/arxiv_papers_filtered",
+        "revision": "033cf7f53f9b348deec868c1a5a48484f3ee9e52",
+        "remote_file": "arxiv-papers-0000.json.gz",
+        "spdx_license": "Public-Domain / CC-BY-4.0 / CC-BY-SA-4.0",
+        "accepted_docs": 511,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 40,
+        "bytes_utf8": 18910816,
+        "slice_sha256": "5cd6bd6eff0060bc67b2343f017cdcc22af200b66c7c46402f0337031d95b870",
+        "elapsed_sec": 6.76
+      },
+      {
+        "slice_id": "stem_stackexchange",
+        "domain": "math_stem",
+        "repo_id": "common-pile/stackexchange_filtered",
+        "revision": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+        "remote_file": "stackexchange-dolma-0000.json.gz",
+        "spdx_license": "CC-BY-SA-3.0 / CC-BY-SA-4.0",
+        "accepted_docs": 3341,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 2,
+        "bytes_utf8": 10489085,
+        "slice_sha256": "4e7482ad05be64efcd75d8d577afe0f80142c2725101820256519b93dca2bc1d",
+        "elapsed_sec": 3.19
+      },
+      {
+        "slice_id": "multi_de_wikipedia",
+        "domain": "multilingual_prose",
+        "repo_id": "wikimedia/wikipedia",
+        "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+        "remote_file": "20231101.de/train-00000-of-00020.parquet",
+        "spdx_license": "CC-BY-SA-4.0",
+        "accepted_docs": 518,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 0,
+        "bytes_utf8": 10528756,
+        "slice_sha256": "fd6d273e6ad58bba3a53090e60ef3d88bdf9dc4f1563d83a11ea0fd2f4e6c4c8",
+        "elapsed_sec": 3.7
+      },
+      {
+        "slice_id": "multi_es_wikipedia",
+        "domain": "multilingual_prose",
+        "repo_id": "wikimedia/wikipedia",
+        "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+        "remote_file": "20231101.es/train-00000-of-00013.parquet",
+        "spdx_license": "CC-BY-SA-4.0",
+        "accepted_docs": 609,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 1,
+        "bytes_utf8": 9494315,
+        "slice_sha256": "62850b7eb06cbf645bb4281dac756308341479eaf7c9ba0a5d2705f3fd76aa93",
+        "elapsed_sec": 3.5
+      },
+      {
+        "slice_id": "multi_fr_wikipedia",
+        "domain": "multilingual_prose",
+        "repo_id": "wikimedia/wikipedia",
+        "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+        "remote_file": "20231101.fr/train-00000-of-00017.parquet",
+        "spdx_license": "CC-BY-SA-4.0",
+        "accepted_docs": 467,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 0,
+        "bytes_utf8": 9451969,
+        "slice_sha256": "c22fef1e863400bc50bdb3a607f940ce6298b40581c6f0737d2af7396afe88f3",
+        "elapsed_sec": 3.73
+      },
+      {
+        "slice_id": "multi_ja_wikipedia",
+        "domain": "multilingual_prose",
+        "repo_id": "wikimedia/wikipedia",
+        "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+        "remote_file": "20231101.ja/train-00000-of-00015.parquet",
+        "spdx_license": "CC-BY-SA-4.0",
+        "accepted_docs": 423,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 0,
+        "bytes_utf8": 8429528,
+        "slice_sha256": "2abd48378e1c986ac2839bca30d3531a05d8740b4141c03d7ecd957189f31551",
+        "elapsed_sec": 1.49
+      },
+      {
+        "slice_id": "multi_zh_wikipedia",
+        "domain": "multilingual_prose",
+        "repo_id": "wikimedia/wikipedia",
+        "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+        "remote_file": "20231101.zh/train-00000-of-00006.parquet",
+        "spdx_license": "CC-BY-SA-4.0",
+        "accepted_docs": 448,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 0,
+        "bytes_utf8": 8390452,
+        "slice_sha256": "9a6ec1ae1a3ead742ae760dd289acf9b764ef8541bbc76750a9e413785992281",
+        "elapsed_sec": 1.51
+      },
+      {
+        "slice_id": "multi_ar_wikipedia",
+        "domain": "multilingual_prose",
+        "repo_id": "wikimedia/wikipedia",
+        "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+        "remote_file": "20231101.ar/train-00000-of-00007.parquet",
+        "spdx_license": "CC-BY-SA-4.0",
+        "accepted_docs": 228,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 0,
+        "bytes_utf8": 6338351,
+        "slice_sha256": "09785df3e972796771ff1332ebb1f3a196b7b6b9596916f128888890ca411c2a",
+        "elapsed_sec": 1.89
+      },
+      {
+        "slice_id": "core0_control_formatting",
+        "domain": "control_formatting",
+        "repo_id": "local/core0_lab",
+        "revision": "workspace-head",
+        "remote_file": "core0_lab/{coproc_c_repl.py,pack_forge/*.py} + bus_abi_v1_templates",
+        "spdx_license": "Apache-2.0",
+        "accepted_docs": 9,
+        "license_rejected_docs": 0,
+        "firewall_rejected_docs": 0,
+        "bytes_utf8": 2097479,
+        "slice_sha256": "172a10a7a94f8c68b7e4b11411a64fd522243595dd38098b3b47597aaf6ee6c0",
+        "elapsed_sec": 0.67
+      }
+    ]
+  },
+  "pretraining_100b_plan": {
+    "target_model": "Core0-500M (2 Prelude + 4 Looped Core + 2 Coda, H=2,304, 64K uint16)",
+    "total_tokens_billions": 100.0,
+    "shard_dtype": "uint16 (2 B/tok, ~200 GB uncompressed total)",
+    "anti_slop_rule": "0.0% synthetic AI prose in all prose, literature, encyclopedia, and multilingual domains",
+    "domains": [
+      {
+        "domain_id": "human_prose_en",
+        "description": "100% real human English literature, textbooks, essays, and encyclopedia prose",
+        "share_pct": 25.0,
+        "tokens_billions": 25.0,
+        "synthetic_ai_prose_pct": 0.0,
+        "sources": [
+          {
+            "repo_id": "common-pile/project_gutenberg_filtered",
+            "pinned_revision": "3cdf6879c807f4e4e063f2ceb23bc268d8c29ab7",
+            "spdx_license": "Public-Domain",
+            "role": "Literary & classic human English prose"
+          },
+          {
+            "repo_id": "common-pile/libretexts_filtered",
+            "pinned_revision": "70388bca52b4a93515e14b1d56618fd7944988fd",
+            "spdx_license": "CC-BY-4.0 / CC-BY-SA-4.0",
+            "role": "Open university textbooks & structured pedagogy"
+          },
+          {
+            "repo_id": "common-pile/oercommons_filtered",
+            "pinned_revision": "506b6159dadcbc0dc67611cea024eedb04232fb2",
+            "spdx_license": "CC-BY-4.0 / CC-BY-SA-4.0 / CC0-1.0",
+            "role": "Open educational resources (0 NC/ND)"
+          },
+          {
+            "repo_id": "common-pile/peS2o",
+            "pinned_revision": "2caeba1585aaafa3c965410d80af85b09ed11cd9",
+            "spdx_license": "CC-BY-4.0 / CC0-1.0",
+            "role": "Open-access scientific articles (strict CC-BY/CC0 filter)"
+          },
+          {
+            "repo_id": "wikimedia/wikipedia",
+            "pinned_revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+            "subset": "20231101.en",
+            "spdx_license": "CC-BY-SA-4.0",
+            "role": "Encyclopedic world knowledge"
+          }
+        ]
+      },
+      {
+        "domain_id": "permissive_oss_code_finalized_and_diffs",
+        "description": "75% finalized CI-tested permissive OSS HEAD code + 25% real bug/PR->final clean diffs",
+        "share_pct": 35.0,
+        "tokens_billions": 35.0,
+        "sub_split": {
+          "finalized_head_oss_code_pct": 75.0,
+          "finalized_head_tokens_billions": 26.25,
+          "real_bug_pr_to_final_diffs_pct": 25.0,
+          "real_diffs_tokens_billions": 8.75
+        },
+        "sources": [
+          {
+            "repo_id": "common-pile/stackv2_edu_filtered",
+            "pinned_revision": "c354dbe88469a1153e97c6a63ac50591849654de",
+            "spdx_license": "Permissive-OSS (MIT/Apache-2.0/BSD/ISC/CC0/Unlicense)",
+            "role": "Educational & high-signal finalized HEAD source code"
+          },
+          {
+            "repo_id": "bigcode/the-stack-smol-xl",
+            "pinned_revision": "e782ebf35c7e4cafccb08ca680b0a76706533067",
+            "spdx_license": "Permissive-OSS (MIT/Apache-2.0/BSD/ISC/CC0/Unlicense)",
+            "role": "Multi-language finalized OSS code (Python/C++/Rust/TS/SQL/C/Go/Shell/JS/MD)"
+          },
+          {
+            "repo_id": "common-pile/github_archive",
+            "pinned_revision": "60317859e121",
+            "spdx_license": "Permissive-OSS (MIT/Apache-2.0/BSD/ISC/CC0)",
+            "role": "Permissive commit/PR bugfix-to-final-diff trajectories (25% of code slice)"
+          }
+        ]
+      },
+      {
+        "domain_id": "stem_math_latex_qa",
+        "description": "Peer-reviewed STEM papers, LaTeX math derivations, technical Q&A, and specifications",
+        "share_pct": 18.0,
+        "tokens_billions": 18.0,
+        "sources": [
+          {
+            "repo_id": "common-pile/arxiv_papers_filtered",
+            "pinned_revision": "033cf7f53f9b348deec868c1a5a48484f3ee9e52",
+            "spdx_license": "Public-Domain / CC-BY-4.0 / CC-BY-SA-4.0",
+            "role": "Math, physics, CS, and LaTeX research derivations"
+          },
+          {
+            "repo_id": "common-pile/stackexchange_filtered",
+            "pinned_revision": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+            "spdx_license": "CC-BY-SA-3.0 / CC-BY-SA-4.0",
+            "role": "High-vote technical debugging, math, and systems Q&A"
+          },
+          {
+            "repo_id": "HuggingFaceTB/finemath",
+            "pinned_revision": "e92b25a61673",
+            "spdx_license": "ODC-By-1.0",
+            "role": "Curated educational mathematical derivations (finemath-3plus)"
+          }
+        ]
+      },
+      {
+        "domain_id": "multilingual_human_prose",
+        "description": "100% real human multilingual prose across DE, ES, FR, JA, ZH, and AR",
+        "share_pct": 14.0,
+        "tokens_billions": 14.0,
+        "synthetic_ai_prose_pct": 0.0,
+        "languages": [
+          "de",
+          "es",
+          "fr",
+          "ja",
+          "zh",
+          "ar"
+        ],
+        "sources": [
+          {
+            "repo_id": "wikimedia/wikipedia",
+            "pinned_revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+            "subsets": [
+              "20231101.de",
+              "20231101.es",
+              "20231101.fr",
+              "20231101.ja",
+              "20231101.zh",
+              "20231101.ar"
+            ],
+            "spdx_license": "CC-BY-SA-4.0",
+            "role": "Real human multilingual encyclopedia prose"
+          }
+        ]
+      },
+      {
+        "domain_id": "coproc_c2_compact_reasoning_and_sft",
+        "description": "Execution-verified compact <think> + <c> v2 coprocessor traces (F->M_c2->G flagship hard track & Q->M_c2->G bulk track), <frame>/<ptr> fusion traces, tool-calling traces, and 3-5% <kb_ref> counterfactual override",
+        "share_pct": 8.0,
+        "tokens_billions": 8.0,
+        "spdx_license": "Apache-2.0",
+        "tracks": [
+          {
+            "track": "F->M_c2->G",
+            "pipeline": "Qwen3.8-Flash-Next Gen -> Muse-1.5 <c> v2 Editor -> Gemma-4 Gatekeeper + live cos_bus_abi_v1 exec",
+            "role": "Flagship hard-prompt coding/math/STEM gold reasoning traces",
+            "share_of_trace_slice_pct": 35.0
+          },
+          {
+            "track": "Q->M_c2->G",
+            "pipeline": "Qwen4-35B-A3B Gen -> Muse-1.5 <c> v2 Editor -> Gemma-4 Gatekeeper + live cos_bus_abi_v1 exec",
+            "role": "High-throughput self-correcting compact reasoning & tool traces",
+            "share_of_trace_slice_pct": 45.0
+          },
+          {
+            "track": "no_coproc_fallback_and_kb_ref_override",
+            "pipeline": "15-20% clean no-coprocessor fallback + 3-5% <kb_ref> counterfactual override curriculum",
+            "role": "Ensures graceful standalone reasoning & >=98% Tier-3 mutated-spec obedience",
+            "share_of_trace_slice_pct": 20.0
+          }
+        ]
+      }
+    ],
+    "cooldown_and_sft_schedule": {
+      "bf16_pretrain_pct": 87.5,
+      "radiance_native_4bit_qat_cooldown_pct": 12.5,
+      "midtrain_high_signal_mix_tokens_billions": 10.0,
+      "posttrain_sft_tokens_billions": 2.0,
+      "rlvr_verified_polish_tokens_billions": 0.2
+    }
+  }
+}

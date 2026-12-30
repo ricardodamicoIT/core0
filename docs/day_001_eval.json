@@ -1,0 +1,295 @@
+{
+  "eval_receipt": {
+    "checkpoint": {
+      "has_phase2_eval": false,
+      "phase_mode": "phase1",
+      "preset": {
+        "cast_warmup_offset_tokens": 0,
+        "chunk_ce_size": 512,
+        "engram_lr": 0.015,
+        "engram_rows_per_head": 524288,
+        "ephemeral_d_ff": 512,
+        "ephemeral_lifecycle_tokens": 125000000,
+        "ephemeral_min_active_steps": 1500,
+        "ephemeral_warmup_active_steps": 500,
+        "grad_accum_steps": 4,
+        "grad_ckpt": false,
+        "live_cast_offset_tokens": 1000000000,
+        "max_reserved_gib": 30.2,
+        "micro_batch_size": 8,
+        "name": "core0_500m",
+        "num_loops": 2,
+        "seq_len": 2048,
+        "sidecar_warmup_active_steps": 500,
+        "starter_d_ff": 512,
+        "starter_num_experts": 16,
+        "starter_top_k": 2,
+        "tier2_bloom_counters": 16777216,
+        "tier2_rows_per_head": 65536,
+        "trunk_lr": 0.0006,
+        "trunk_preset": "core0_500m",
+        "vocab_size": 65536,
+        "warmup_steps": 2000
+      },
+      "run_telemetry": {
+        "avg_tok_per_s": 18781.66,
+        "last_ce_loss": 2.762326,
+        "last_kl_loss": 0.0,
+        "nan_count": 0,
+        "num_alloc_retries": 0,
+        "peak_reserved_gib": 23.5957,
+        "phase_transitions": 0,
+        "steps_this_session": 3965,
+        "stop_reason": "deadline_epoch"
+      },
+      "saved_at_utc": "2026-12-30T12:58:34Z",
+      "step": 3965,
+      "total_tokens": 519700480,
+      "world_size": 2
+    },
+    "ckpt_dir": "/srv/ai/core0_m3_checkpoints/daily_snapshots/day_001",
+    "day_over_day_diff": null,
+    "dev_locked": {
+      "c_masked": {
+        "masked_tokens": 21532,
+        "nll": 2.959931,
+        "ppl": 19.2966,
+        "scored_tokens": 228324,
+        "source": "dev_locked/dev_c_masked.u16"
+      },
+      "eval_scope": "standalone_trunk_plus_tier1",
+      "macro_pillar_nll": 2.952943,
+      "macro_pillar_ppl": 19.1623,
+      "overall_nll": 2.952983,
+      "overall_ppl": 19.163,
+      "phase2_cast": null,
+      "pillars": {
+        "programming": {
+          "nll": 2.156787,
+          "ppl": 8.6433,
+          "scored_tokens": 260888
+        },
+        "prose": {
+          "nll": 3.814763,
+          "ppl": 45.366,
+          "scored_tokens": 260957
+        },
+        "stem": {
+          "nll": 2.736909,
+          "ppl": 15.4392,
+          "scored_tokens": 260924
+        },
+        "universal_core": {
+          "nll": 3.103313,
+          "ppl": 22.2716,
+          "scored_tokens": 260822
+        }
+      },
+      "rare_entity": {
+        "mask_source": "dev_locked/rare_entity_mask.npy",
+        "nll": 5.020619,
+        "ppl": 151.5051,
+        "scored_tokens": 149146
+      },
+      "total_scored_tokens": 1043591
+    },
+    "device": "cuda",
+    "elapsed_sec": 68.43,
+    "evaluated_at_utc": "2026-12-30T13:07:19Z",
+    "live_tasting": [
+      {
+        "eval_mode": "standalone_trunk",
+        "greedy_non_finite": false,
+        "greedy_text": "I have a few questions about the history of the train station, but I have no idea how to do it.\nI have a few questions about the history of the train station, but I have no idea how to do it.\nI have a few questions about the history of the train station, but I have no idea how to do it.\nI have a few questions about the history of the train station, but I have no idea how to do it.\nI have a few",
+        "greedy_tokens": 96,
+        "low_temp": 0.4,
+        "low_temp_non_finite": false,
+        "low_temp_text": "I have a few questions about the history of the train station, but I don't know how to write a book on the internet. I've tried to use the book on the internet but I don't have enough information to get it to work.\nI have a few questions about the history of the train station, but I don't have enough information to get it to work.\nI have a few questions about the history of the train station, but I don't have enough information",
+        "low_temp_tokens": 96,
+        "prompt": "Write a short, vivid paragraph describing a quiet autumn train station at dusk.\n",
+        "prompt_id": "en_prose"
+      },
+      {
+        "eval_mode": "standalone_trunk",
+        "greedy_non_finite": false,
+        "greedy_text": "    \"\"\"\n    merge intervals of the given interval.\n    \"\"\"\n    for interval in intervals:\n        if interval in intervals:\n            raise ValueError(\"The interval is empty\")\n    return intervals\n\ndef merge_intervals(intervals):\n    \"\"\"\n    merge intervals of the given interval.\n    \"\"\"\n    for interval in intervals:\n        if interval in intervals:\n            raise ValueError(\"The interval is empty\")\n    return intervals\n\ndef merge_intervals(intervals):\n    \"\"\"\n    merge intervals of",
+        "greedy_tokens": 96,
+        "low_temp": 0.4,
+        "low_temp_non_finite": false,
+        "low_temp_text": "    \"\"\"\n    If `intervals` is a list of integers, then the number of integers in the array is the number of integers in the array.\n    \"\"\"\n    # merge intervals\n    for i in range(len(intervals)):\n        # if `intervals[i]` is a list of integers, then the number of integers in the array is the number of integers in the array.\n        # if `intervals[i]` is a list of integers,",
+        "low_temp_tokens": 96,
+        "prompt": "Write a clean Python function `merge_intervals(intervals)` that merges overlapping closed integer intervals:\n```python\ndef merge_intervals(intervals):\n",
+        "prompt_id": "python_fn"
+      },
+      {
+        "eval_mode": "standalone_trunk",
+        "greedy_non_finite": false,
+        "greedy_text": "  I have a 24 block and a 12 block.  I want to find the 37 * 24 + 19 and then I</kb_ref> 24 * 24 + 19 and then I want to find the 37 * 24 + 19 and then I want to find the 37 * 24 + 19 and then I want to find the 37 * 2",
+        "greedy_tokens": 96,
+        "low_temp": 0.4,
+        "low_temp_non_finite": false,
+        "low_temp_text": "  I want to find the sum of the first 12 and 19 on the 2nd and 19th of the 19th, </kb_ref> the 2nd and 19th of the 2nd and 19th of the 19th, 19th and 2nd of the 19th, 2nd and 2nd of the 2nd and 2nd of the ",
+        "low_temp_tokens": 96,
+        "prompt": "<|im_start|><|user|>Compute 37 * 24 + 19 using a <c> block and state the final answer.<|im_end|><|im_start|><|assistant|><think>Let me verify with <c>37*24+19=>907</c>.",
+        "prompt_id": "c_arith"
+      },
+      {
+        "eval_mode": "standalone_trunk",
+        "greedy_non_finite": false,
+        "greedy_text": "I have a table with 100000 records and I want to use the query in the query string. I want to use the query in the query string. I want to use the query in the query string. I want to use the query in the query string. I want to use the query in the query string. I want to use the query in the query string. I want to use the query in the query string. I want to use the",
+        "greedy_tokens": 96,
+        "low_temp": 0.4,
+        "low_temp_non_finite": false,
+        "low_temp_text": "I've tried to use the following code to create a table with 3000 records in the database. I've tried to use the following code to create a table with 3000 records in the database. I've tried to use the following code to create a table with 3000 records in the database. I've tried to use the following code to create a table with 3000 records in the database. I've tried to",
+        "low_temp_tokens": 96,
+        "prompt": "Explain in three concise sentences why hash-table load factor affects lookup latency.\n",
+        "prompt_id": "tech_explain"
+      },
+      {
+        "eval_mode": "standalone_trunk",
+        "greedy_non_finite": false,
+        "greedy_text": "<think><c>56+56=>112</c> I have a 1000000000000000</think><kb_ref>0</kb_ref>000000000000000000000000000000000000000000000000000000000000",
+        "greedy_tokens": 96,
+        "low_temp": 0.4,
+        "low_temp_non_finite": false,
+        "low_temp_text": "<think><c>56+56=>112</c> I need to use a 100F. I'm using a 100</think><kb_ref>F.</kb_ref> I have a 100F. I have a 100F. I want to use a 100F. I want to use 100F. I want to use a 100F. I want to use a 100F",
+        "low_temp_tokens": 96,
+        "prompt": "<|im_start|><|user|>Hi! I'm organizing a weekend camping checklist.<|im_end|><|im_start|><|assistant|>Great! What climate or season are you camping in?<|im_end|><|im_start|><|user|>Cool autumn nights around 40F. Give me 3 essentials.<|im_end|><|im_start|><|assistant|>",
+        "prompt_id": "multi_turn_chat"
+      }
+    ],
+    "schema_version": "1.0.0",
+    "shard_dir": "/srv/ai/core0_m3_shards",
+    "tag": "day_001",
+    "tokenizer_path": "/workspace/core0_lab/tokenizer_64k/core0_64k_tokenizer.json"
+  },
+  "snapshot_metadata": {
+    "bloom_info": {
+      "bloom_bin_path": "/srv/ai/core0_m3_shards/arm_f3_crossdoc_bloom.bin",
+      "bloom_header_min_df": 3,
+      "bloom_mode": "static_1bit_offline",
+      "bloom_specs": {
+        "bigram": {
+          "num_hashes": 7,
+          "num_slots": 1073741824,
+          "seed_base": 1102053377,
+          "threshold": 3
+        },
+        "skip_bigram_1": {
+          "num_hashes": 7,
+          "num_slots": 2147483648,
+          "seed_base": 1370492932,
+          "threshold": 3
+        },
+        "skip_bigram_2": {
+          "num_hashes": 7,
+          "num_slots": 2147483648,
+          "seed_base": 1638932487,
+          "threshold": 3
+        },
+        "trigram": {
+          "num_hashes": 7,
+          "num_slots": 4294967296,
+          "seed_base": 1907372042,
+          "threshold": 3
+        }
+      },
+      "canonical_lut_sha256": "68535e258e28fb6f2824c737bddcc171e7ae8f67f0be23f8e4fe7103df02c3f8"
+    },
+    "cumulative_sidecar_tokens": {},
+    "has_sidecars": false,
+    "kb_override_blend": 0.95,
+    "mixture_weights": {
+      "programming": 0.25,
+      "prose": 0.3,
+      "stem": 0.2,
+      "universal_core": 0.25
+    },
+    "phase2_start_tokens": 5000000000,
+    "phase_mode": "phase1",
+    "preset": {
+      "cast_warmup_offset_tokens": 0,
+      "chunk_ce_size": 512,
+      "engram_lr": 0.015,
+      "engram_rows_per_head": 524288,
+      "ephemeral_d_ff": 512,
+      "ephemeral_lifecycle_tokens": 125000000,
+      "ephemeral_min_active_steps": 1500,
+      "ephemeral_warmup_active_steps": 500,
+      "grad_accum_steps": 4,
+      "grad_ckpt": false,
+      "live_cast_offset_tokens": 1000000000,
+      "max_reserved_gib": 30.2,
+      "micro_batch_size": 8,
+      "name": "core0_500m",
+      "num_loops": 2,
+      "seq_len": 2048,
+      "sidecar_warmup_active_steps": 500,
+      "starter_d_ff": 512,
+      "starter_num_experts": 16,
+      "starter_top_k": 2,
+      "tier2_bloom_counters": 16777216,
+      "tier2_rows_per_head": 65536,
+      "trunk_lr": 0.0006,
+      "trunk_preset": "core0_500m",
+      "vocab_size": 65536,
+      "warmup_steps": 2000
+    },
+    "run_telemetry": {
+      "avg_tok_per_s": 18781.66,
+      "last_ce_loss": 2.762326,
+      "last_kl_loss": 0.0,
+      "nan_count": 0,
+      "num_alloc_retries": 0,
+      "peak_reserved_gib": 23.5957,
+      "phase_transitions": 0,
+      "steps_this_session": 3965,
+      "stop_reason": "deadline_epoch"
+    },
+    "saved_at_utc": "2026-12-30T12:58:34Z",
+    "schema_version": "1.0.0",
+    "sidecar_names": [],
+    "step": 3965,
+    "tier1_engram_config": {
+      "bloom_counters": 4,
+      "bloom_hashes": 1,
+      "bloom_threshold": 3,
+      "damped_rms_c": 1.0,
+      "head_dim": 8,
+      "init_mode": "zero",
+      "init_scale": 0.02,
+      "kb_override_blend": 0.8,
+      "ngram_init_mode": "zero",
+      "num_heads": 4,
+      "rows_per_head": 524288,
+      "tier": 1,
+      "use_int4_ste": false,
+      "vocab_size": 65536
+    },
+    "total_tokens": 519700480,
+    "trainer_state_bytes": 7159389357,
+    "trainer_state_file": "trainer_state.pt",
+    "trainer_state_sha256": "87607cb799a472a7e726482d716e3f2add334eacf6ee6f5d97f29d19875aae50",
+    "trunk_config": {
+      "d_emb": 384,
+      "d_ff": 6144,
+      "engram_dim": 160,
+      "grad_ckpt": false,
+      "head_dim": 128,
+      "hidden_size": 2304,
+      "loop_gate_rank": 128,
+      "n_coda": 2,
+      "n_core": 4,
+      "n_prelude": 2,
+      "name": "core0_500m",
+      "num_heads": 16,
+      "num_kv_heads": 4,
+      "tier1_engram_layer": 2,
+      "tier1_engram_num_subheads": 20,
+      "use_shared_kv": true,
+      "use_tier1_context_gate": true,
+      "vocab_size": 65536
+    },
+    "world_size": 2
+  }
+}

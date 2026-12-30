@@ -1,0 +1,42 @@
+{
+  "test": "real_gpu0_sigterm_atomic_checkpoint_resume",
+  "elapsed_sec": 55.85,
+  "stopped_early": true,
+  "stop_reason": "SIGTERM",
+  "stopped_at_step": 3,
+  "resumed_from_step": 3,
+  "final_step_match": true,
+  "final_tokens_match": true,
+  "cursor_exact_match": true,
+  "leftover_tmp_files": 0,
+  "ref_losses": [
+    11.136316,
+    10.934659,
+    10.801931,
+    10.307638,
+    9.994686,
+    9.846581
+  ],
+  "resumed_combined_losses": [
+    11.136316,
+    10.934659,
+    10.801931,
+    10.307638,
+    9.994686,
+    9.846581
+  ],
+  "max_ce_loss_diff": 0.0,
+  "rel_trunk_l1_diff": 0.0,
+  "tier1_i8_l1_diff": 0.0,
+  "ref_mem_stats": {
+    "peak_allocated_gib": 7.3126,
+    "peak_reserved_gib": 7.4199,
+    "num_alloc_retries": 0
+  },
+  "resume_mem_stats": {
+    "peak_allocated_gib": 7.3111,
+    "peak_reserved_gib": 7.5586,
+    "num_alloc_retries": 0
+  },
+  "passed": true
+}

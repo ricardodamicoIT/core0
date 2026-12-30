@@ -1,0 +1,336 @@
+{
+  "Core0-64K (65,536)": {
+    "vocab_size": 65536,
+    "domains": {
+      "python_code": {
+        "bytes": 1091,
+        "chars": 1091,
+        "tokens": 297,
+        "bytes_per_token": 3.673,
+        "chars_per_token": 3.673
+      },
+      "cpp_code": {
+        "bytes": 958,
+        "chars": 958,
+        "tokens": 358,
+        "bytes_per_token": 2.676,
+        "chars_per_token": 2.676
+      },
+      "rust_code": {
+        "bytes": 852,
+        "chars": 852,
+        "tokens": 255,
+        "bytes_per_token": 3.341,
+        "chars_per_token": 3.341
+      },
+      "english_prose": {
+        "bytes": 684,
+        "chars": 684,
+        "tokens": 135,
+        "bytes_per_token": 5.067,
+        "chars_per_token": 5.067
+      },
+      "german_prose": {
+        "bytes": 697,
+        "chars": 681,
+        "tokens": 173,
+        "bytes_per_token": 4.029,
+        "chars_per_token": 3.936
+      },
+      "multilingual_prose": {
+        "bytes": 714,
+        "chars": 466,
+        "tokens": 164,
+        "bytes_per_token": 4.354,
+        "chars_per_token": 2.841
+      },
+      "math_latex": {
+        "bytes": 539,
+        "chars": 539,
+        "tokens": 219,
+        "bytes_per_token": 2.461,
+        "chars_per_token": 2.461
+      },
+      "core0_control_c_block": {
+        "bytes": 572,
+        "chars": 572,
+        "tokens": 177,
+        "bytes_per_token": 3.232,
+        "chars_per_token": 3.232
+      },
+      "_overall": {
+        "bytes": 6107,
+        "tokens": 1778,
+        "bytes_per_token": 3.435
+      }
+    }
+  },
+  "Qwen3.8-27B (248K)": {
+    "vocab_size": 248077,
+    "path": "/srv/ai/caches/huggingface/hub/models--Qwen--Qwen3.8-27B-FP8/snapshots/c3a462cc3d38cf351f3b26cbd763469eeb74ef81/tokenizer.json",
+    "domains": {
+      "python_code": {
+        "bytes": 1091,
+        "chars": 1091,
+        "tokens": 300,
+        "bytes_per_token": 3.637,
+        "chars_per_token": 3.637
+      },
+      "cpp_code": {
+        "bytes": 958,
+        "chars": 958,
+        "tokens": 376,
+        "bytes_per_token": 2.548,
+        "chars_per_token": 2.548
+      },
+      "rust_code": {
+        "bytes": 852,
+        "chars": 852,
+        "tokens": 275,
+        "bytes_per_token": 3.098,
+        "chars_per_token": 3.098
+      },
+      "english_prose": {
+        "bytes": 684,
+        "chars": 684,
+        "tokens": 124,
+        "bytes_per_token": 5.516,
+        "chars_per_token": 5.516
+      },
+      "german_prose": {
+        "bytes": 697,
+        "chars": 681,
+        "tokens": 150,
+        "bytes_per_token": 4.647,
+        "chars_per_token": 4.54
+      },
+      "multilingual_prose": {
+        "bytes": 714,
+        "chars": 466,
+        "tokens": 147,
+        "bytes_per_token": 4.857,
+        "chars_per_token": 3.17
+      },
+      "math_latex": {
+        "bytes": 539,
+        "chars": 539,
+        "tokens": 236,
+        "bytes_per_token": 2.284,
+        "chars_per_token": 2.284
+      },
+      "core0_control_c_block": {
+        "bytes": 572,
+        "chars": 572,
+        "tokens": 202,
+        "bytes_per_token": 2.832,
+        "chars_per_token": 2.832
+      },
+      "_overall": {
+        "bytes": 6107,
+        "tokens": 1810,
+        "bytes_per_token": 3.374
+      }
+    }
+  },
+  "Qwen4-35B (248K)": {
+    "vocab_size": 248077,
+    "path": "/srv/ai/models/hf/Qwen_Qwen4-35B-A3B/tokenizer-compat/tokenizer.json",
+    "domains": {
+      "python_code": {
+        "bytes": 1091,
+        "chars": 1091,
+        "tokens": 300,
+        "bytes_per_token": 3.637,
+        "chars_per_token": 3.637
+      },
+      "cpp_code": {
+        "bytes": 958,
+        "chars": 958,
+        "tokens": 376,
+        "bytes_per_token": 2.548,
+        "chars_per_token": 2.548
+      },
+      "rust_code": {
+        "bytes": 852,
+        "chars": 852,
+        "tokens": 275,
+        "bytes_per_token": 3.098,
+        "chars_per_token": 3.098
+      },
+      "english_prose": {
+        "bytes": 684,
+        "chars": 684,
+        "tokens": 124,
+        "bytes_per_token": 5.516,
+        "chars_per_token": 5.516
+      },
+      "german_prose": {
+        "bytes": 697,
+        "chars": 681,
+        "tokens": 150,
+        "bytes_per_token": 4.647,
+        "chars_per_token": 4.54
+      },
+      "multilingual_prose": {
+        "bytes": 714,
+        "chars": 466,
+        "tokens": 147,
+        "bytes_per_token": 4.857,
+        "chars_per_token": 3.17
+      },
+      "math_latex": {
+        "bytes": 539,
+        "chars": 539,
+        "tokens": 236,
+        "bytes_per_token": 2.284,
+        "chars_per_token": 2.284
+      },
+      "core0_control_c_block": {
+        "bytes": 572,
+        "chars": 572,
+        "tokens": 202,
+        "bytes_per_token": 2.832,
+        "chars_per_token": 2.832
+      },
+      "_overall": {
+        "bytes": 6107,
+        "tokens": 1810,
+        "bytes_per_token": 3.374
+      }
+    }
+  },
+  "Gemma-4 (262K)": {
+    "vocab_size": 262144,
+    "path": "/srv/ai/models/hf/google_gemma-4-12B-it/tokenizer.json",
+    "domains": {
+      "python_code": {
+        "bytes": 1091,
+        "chars": 1091,
+        "tokens": 308,
+        "bytes_per_token": 3.542,
+        "chars_per_token": 3.542
+      },
+      "cpp_code": {
+        "bytes": 958,
+        "chars": 958,
+        "tokens": 418,
+        "bytes_per_token": 2.292,
+        "chars_per_token": 2.292
+      },
+      "rust_code": {
+        "bytes": 852,
+        "chars": 852,
+        "tokens": 293,
+        "bytes_per_token": 2.908,
+        "chars_per_token": 2.908
+      },
+      "english_prose": {
+        "bytes": 684,
+        "chars": 684,
+        "tokens": 121,
+        "bytes_per_token": 5.653,
+        "chars_per_token": 5.653
+      },
+      "german_prose": {
+        "bytes": 697,
+        "chars": 681,
+        "tokens": 157,
+        "bytes_per_token": 4.439,
+        "chars_per_token": 4.338
+      },
+      "multilingual_prose": {
+        "bytes": 714,
+        "chars": 466,
+        "tokens": 151,
+        "bytes_per_token": 4.728,
+        "chars_per_token": 3.086
+      },
+      "math_latex": {
+        "bytes": 539,
+        "chars": 539,
+        "tokens": 223,
+        "bytes_per_token": 2.417,
+        "chars_per_token": 2.417
+      },
+      "core0_control_c_block": {
+        "bytes": 572,
+        "chars": 572,
+        "tokens": 243,
+        "bytes_per_token": 2.354,
+        "chars_per_token": 2.354
+      },
+      "_overall": {
+        "bytes": 6107,
+        "tokens": 1914,
+        "bytes_per_token": 3.191
+      }
+    }
+  },
+  "Inkling-2-Mini": {
+    "vocab_size": 200058,
+    "path": "/srv/ai/models/source/Inkling-2-Mini-ed40e7da625f/tokenizer.json",
+    "domains": {
+      "python_code": {
+        "bytes": 1091,
+        "chars": 1091,
+        "tokens": 357,
+        "bytes_per_token": 3.056,
+        "chars_per_token": 3.056
+      },
+      "cpp_code": {
+        "bytes": 958,
+        "chars": 958,
+        "tokens": 406,
+        "bytes_per_token": 2.36,
+        "chars_per_token": 2.36
+      },
+      "rust_code": {
+        "bytes": 852,
+        "chars": 852,
+        "tokens": 324,
+        "bytes_per_token": 2.63,
+        "chars_per_token": 2.63
+      },
+      "english_prose": {
+        "bytes": 684,
+        "chars": 684,
+        "tokens": 143,
+        "bytes_per_token": 4.783,
+        "chars_per_token": 4.783
+      },
+      "german_prose": {
+        "bytes": 697,
+        "chars": 681,
+        "tokens": 150,
+        "bytes_per_token": 4.647,
+        "chars_per_token": 4.54
+      },
+      "multilingual_prose": {
+        "bytes": 714,
+        "chars": 466,
+        "tokens": 174,
+        "bytes_per_token": 4.103,
+        "chars_per_token": 2.678
+      },
+      "math_latex": {
+        "bytes": 539,
+        "chars": 539,
+        "tokens": 243,
+        "bytes_per_token": 2.218,
+        "chars_per_token": 2.218
+      },
+      "core0_control_c_block": {
+        "bytes": 572,
+        "chars": 572,
+        "tokens": 281,
+        "bytes_per_token": 2.036,
+        "chars_per_token": 2.036
+      },
+      "_overall": {
+        "bytes": 6107,
+        "tokens": 2078,
+        "bytes_per_token": 2.939
+      }
+    }
+  }
+}

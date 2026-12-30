@@ -1,0 +1,318 @@
+{
+  "schema_version": 1,
+  "license": "Apache-2.0",
+  "dtype": "uint32_le",
+  "vocab_size": 65536,
+  "byte_size": 262144,
+  "tokenizer_sha256": "1650bcd16d8ecf9c1705373b1e569c8c4d008b0ba06c3b8940175535fac1db6c",
+  "rules": {
+    "min_alpha_len": 2,
+    "folds_leading_space_on_pure_lowercase_alpha": true,
+    "unicode_nfc_on_pure_lowercase_alpha": true,
+    "preserves_uppercase_titlecase_mixedcase": true,
+    "preserves_all_punctuation_and_operators": true,
+    "preserves_indentation_and_newlines": true,
+    "preserves_reserved_control_tokens_65472_65535": true
+  },
+  "stats": {
+    "raw_vocab_size": 65536,
+    "unique_canonical_keys": 60610,
+    "collapsed_tokens": 4926,
+    "vocab_compression_pct": 7.516,
+    "effective_engram_bigram_key_reduction_pct": 14.468,
+    "effective_engram_trigram_key_reduction_pct": 20.897,
+    "lead_space_folded_count": 4923,
+    "nfc_folded_count": 0,
+    "category_counts": {
+      "exact_preserved": 26281,
+      "partial_utf8_bytes": 626,
+      "whitespace_exact": 139,
+      "lower_prose_base": 18883,
+      "folded_lead_space_lower_prose": 19539,
+      "unicode_single_space": 4,
+      "reserved_control": 64
+    }
+  },
+  "audit": {
+    "single_token_operators_verified": 34,
+    "operator_collisions": 0,
+    "case_pairs_verified": 14,
+    "case_collisions": 0,
+    "prose_fold_probes": [
+      {
+        "pair": [
+          " the",
+          "the"
+        ],
+        "ids": [
+          269,
+          734
+        ],
+        "canon_ids": [
+          269,
+          269
+        ],
+        "folded_equal": true
+      },
+      {
+        "pair": [
+          " and",
+          "and"
+        ],
+        "ids": [
+          304,
+          400
+        ],
+        "canon_ids": [
+          304,
+          304
+        ],
+        "folded_equal": true
+      },
+      {
+        "pair": [
+          " apple",
+          "apple"
+        ],
+        "ids": [
+          25001,
+          36269
+        ],
+        "canon_ids": [
+          25001,
+          25001
+        ],
+        "folded_equal": true
+      },
+      {
+        "pair": [
+          " function",
+          "function"
+        ],
+        "ids": [
+          1301,
+          3365
+        ],
+        "canon_ids": [
+          1301,
+          1301
+        ],
+        "folded_equal": true
+      },
+      {
+        "pair": [
+          " return",
+          "return"
+        ],
+        "ids": [
+          699,
+          1282
+        ],
+        "canon_ids": [
+          699,
+          699
+        ],
+        "folded_equal": true
+      },
+      {
+        "pair": [
+          " world",
+          "world"
+        ],
+        "ids": [
+          2471,
+          16326
+        ],
+        "canon_ids": [
+          2471,
+          2471
+        ],
+        "folded_equal": true
+      }
+    ],
+    "sample_folded_pairs": [
+      {
+        "from_id": 295,
+        "from_text": " in",
+        "to_id": 259,
+        "to_text": "in"
+      },
+      {
+        "from_id": 335,
+        "from_text": " re",
+        "to_id": 270,
+        "to_text": "re"
+      },
+      {
+        "from_id": 347,
+        "from_text": " is",
+        "to_id": 273,
+        "to_text": "is"
+      },
+      {
+        "from_id": 360,
+        "from_text": " st",
+        "to_id": 303,
+        "to_text": "st"
+      },
+      {
+        "from_id": 374,
+        "from_text": "th",
+        "to_id": 312,
+        "to_text": " th"
+      },
+      {
+        "from_id": 391,
+        "from_text": " on",
+        "to_id": 262,
+        "to_text": "on"
+      },
+      {
+        "from_id": 392,
+        "from_text": " as",
+        "to_id": 291,
+        "to_text": "as"
+      },
+      {
+        "from_id": 398,
+        "from_text": " al",
+        "to_id": 276,
+        "to_text": "al"
+      },
+      {
+        "from_id": 400,
+        "from_text": "and",
+        "to_id": 304,
+        "to_text": " and"
+      },
+      {
+        "from_id": 401,
+        "from_text": " an",
+        "to_id": 272,
+        "to_text": "an"
+      },
+      {
+        "from_id": 419,
+        "from_text": " ال",
+        "to_id": 386,
+        "to_text": "ال"
+      },
+      {
+        "from_id": 421,
+        "from_text": " it",
+        "to_id": 275,
+        "to_text": "it"
+      },
+      {
+        "from_id": 422,
+        "from_text": "de",
+        "to_id": 327,
+        "to_text": " de"
+      },
+      {
+        "from_id": 426,
+        "from_text": " en",
+        "to_id": 264,
+        "to_text": "en"
+      },
+      {
+        "from_id": 434,
+        "from_text": " se",
+        "to_id": 377,
+        "to_text": "se"
+      },
+      {
+        "from_id": 453,
+        "from_text": " le",
+        "to_id": 285,
+        "to_text": "le"
+      },
+      {
+        "from_id": 456,
+        "from_text": " he",
+        "to_id": 263,
+        "to_text": "he"
+      },
+      {
+        "from_id": 462,
+        "from_text": " or",
+        "to_id": 268,
+        "to_text": "or"
+      },
+      {
+        "from_id": 468,
+        "from_text": " un",
+        "to_id": 330,
+        "to_text": "un"
+      },
+      {
+        "from_id": 486,
+        "from_text": " at",
+        "to_id": 266,
+        "to_text": "at"
+      },
+      {
+        "from_id": 501,
+        "from_text": " qu",
+        "to_id": 349,
+        "to_text": "qu"
+      },
+      {
+        "from_id": 505,
+        "from_text": "ex",
+        "to_id": 428,
+        "to_text": " ex"
+      },
+      {
+        "from_id": 509,
+        "from_text": "con",
+        "to_id": 361,
+        "to_text": " con"
+      },
+      {
+        "from_id": 513,
+        "from_text": " us",
+        "to_id": 329,
+        "to_text": "us"
+      },
+      {
+        "from_id": 516,
+        "from_text": " pr",
+        "to_id": 511,
+        "to_text": "pr"
+      },
+      {
+        "from_id": 522,
+        "from_text": " if",
+        "to_id": 346,
+        "to_text": "if"
+      },
+      {
+        "from_id": 530,
+        "from_text": " ch",
+        "to_id": 321,
+        "to_text": "ch"
+      },
+      {
+        "from_id": 539,
+        "from_text": "to",
+        "to_id": 307,
+        "to_text": " to"
+      },
+      {
+        "from_id": 558,
+        "from_text": " im",
+        "to_id": 314,
+        "to_text": "im"
+      },
+      {
+        "from_id": 568,
+        "from_text": " tr",
+        "to_id": 464,
+        "to_text": "tr"
+      }
+    ]
+  },
+  "lut_bin_file": "code_safe_canonical_lut.bin",
+  "lut_bin_sha256": "68535e258e28fb6f2824c737bddcc171e7ae8f67f0be23f8e4fe7103df02c3f8"
+}

@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "experiment": "gate3a_v2_qknorm_warmup_ptr_copy",
+  "device_name": "AMD Radeon AI PRO R9700",
+  "train_examples": 2000,
+  "val_examples": 500,
+  "epochs": 12,
+  "train_elapsed_sec": 234.39,
+  "nan_count": 0,
+  "peak_allocated_gib": 9.3956,
+  "peak_reserved_gib": 10.3359,
+  "num_alloc_retries": 0,
+  "pure_cpp_relexer_us": 1.285,
+  "final_val": {
+    "epoch": 12,
+    "train_loss": 0.0001,
+    "exact_byte_copy_acc_pct": 1.0,
+    "exact_span_match_pct": 0.8,
+    "token_span_f1_pct": 12.84,
+    "cpp_relexer_seam_roundtrip_pct": 100.0,
+    "mean_gpu_ptr_head_ms_per_sample": 4.9307
+  },
+  "epoch_trajectory": [
+    {
+      "epoch": 1,
+      "train_loss": 4.7513,
+      "exact_byte_copy_acc_pct": 0.0,
+      "exact_span_match_pct": 0.0,
+      "token_span_f1_pct": 3.43,
+      "cpp_relexer_seam_roundtrip_pct": 100.0,
+      "mean_gpu_ptr_head_ms_per_sample": 5.5137
+    },
+    {
+      "epoch": 3,
+      "train_loss": 3.1895,
+      "exact_byte_copy_acc_pct": 0.8,
+      "exact_span_match_pct": 0.8,
+      "token_span_f1_pct": 12.44,
+      "cpp_relexer_seam_roundtrip_pct": 100.0,
+      "mean_gpu_ptr_head_ms_per_sample": 4.8688
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.1778,
+      "exact_byte_copy_acc_pct": 1.6,
+      "exact_span_match_pct": 1.6,
+      "token_span_f1_pct": 14.93,
+      "cpp_relexer_seam_roundtrip_pct": 100.0,
+      "mean_gpu_ptr_head_ms_per_sample": 4.6334
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.0102,
+      "exact_byte_copy_acc_pct": 1.0,
+      "exact_span_match_pct": 1.0,
+      "token_span_f1_pct": 14.16,
+      "cpp_relexer_seam_roundtrip_pct": 100.0,
+      "mean_gpu_ptr_head_ms_per_sample": 8.3095
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.0001,
+      "exact_byte_copy_acc_pct": 1.0,
+      "exact_span_match_pct": 0.8,
+      "token_span_f1_pct": 12.84,
+      "cpp_relexer_seam_roundtrip_pct": 100.0,
+      "mean_gpu_ptr_head_ms_per_sample": 4.9307
+    }
+  ],
+  "verdict": "FAIL"
+}
