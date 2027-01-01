@@ -954,6 +954,44 @@ def _safe_resolve_under(root: Path, rel_path: str) -> Path:
     return cand
 
 
+def _check_split_inventory(root: Path, split: str, entries: List[Dict[str, Any]]) -> None:
+    """Require the flat layout emitted by AtomicShardWriter before opening shards."""
+    directory = root / split
+    if not isinstance(entries, list):
+        raise ValueError(f"{split}_shards must be a list")
+    if directory.is_symlink():
+        raise ValueError(f"Linked split directory: {directory}")
+    if not entries and not directory.exists():
+        return
+    expected: Set[str] = set()
+    for entry in entries:
+        for key in ("file", "doc_offsets_file"):
+            rel = entry.get(key) if isinstance(entry, dict) else None
+            if not isinstance(rel, str) or not rel:
+                raise ValueError(f"Invalid {split} {key}: {rel!r}")
+            name = Path(rel).name
+            if rel != str(Path(split) / name) or name in expected:
+                raise ValueError(f"Duplicate or noncanonical {split} path: {rel!r}")
+            if key == "file":
+                if Path(name).suffix not in (".u16", ".bin") or "offsets" in name:
+                    raise ValueError(f"Not a stream token file: {rel!r}")
+            elif not name.endswith(".doc_offsets.u64"):
+                raise ValueError(f"Invalid offsets filename: {rel!r}")
+            expected.add(name)
+
+    # SidecarTokenStream recursively discovers token files, including stale
+    # shards from earlier packs. Reject subdirectories and links without
+    # descending into them, and require every regular file to be accounted for.
+    for path in directory.iterdir():
+        if path.is_symlink() or not path.is_file() or path.stat().st_nlink != 1:
+            raise ValueError(f"Unexpected directory, link or special file: {path}")
+        if path.name not in expected:
+            raise ValueError(f"Unlisted file: {path}")
+        expected.remove(path.name)
+    if expected:
+        raise ValueError(f"Missing {split} files: {sorted(expected)!r}")
+
+
 def verify_sidecar_shards(output_dir: str | Path) -> Dict[str, Any]:
     """Audit an existing packed output directory; returns pass/fail receipt."""
     out_root = Path(output_dir).resolve()
@@ -1015,6 +1053,18 @@ def verify_sidecar_shards(output_dir: str | Path) -> Dict[str, Any]:
     val_shards = manifest.get("val_shards") or []
     if not train_shards:
         errors.append("Manifest contains 0 train_shards")
+
+    try:
+        _check_split_inventory(out_root, "train", train_shards)
+        _check_split_inventory(out_root, "val", val_shards)
+    except (OSError, ValueError) as exc:
+        return {
+            "verified": False,
+            "output_dir": str(out_root),
+            "sidecar_token_stream_ok": False,
+            "checked_shards": 0,
+            "errors": errors + [f"Shard inventory mismatch: {exc}"],
+        }
 
     checked_shards = 0
     total_train_tokens = 0
