@@ -1255,6 +1255,14 @@ def verify_sidecar_shards(output_dir: str | Path) -> Dict[str, Any]:
                     f"Manifest counts.{key}={value!r} must be an integer equal to summed {expected}"
                 )
 
+    # The packer records at least one license occurrence per accepted document.
+    # Multi-license documents can contribute more than one, even for a single tag.
+    if isinstance(spdx_seen, dict) and spdx_seen:
+        if any(type(n) is not int or n <= 0 for n in spdx_seen.values()):
+            errors.append("Manifest spdx_licenses_seen values must be positive integers")
+        elif sum(spdx_seen.values()) < total_train_docs + total_val_docs:
+            errors.append("Manifest spdx_licenses_seen has fewer license occurrences than documents")
+
     # 4. Verify SidecarTokenStream can open train/ and serve a valid batch
     stream_ok = False
     stream_seq_len = 0

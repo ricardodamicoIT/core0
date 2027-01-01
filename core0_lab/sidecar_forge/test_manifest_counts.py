@@ -49,6 +49,29 @@ class ManifestCountsTest(unittest.TestCase):
         path.write_text(json.dumps(dict(self.manifest, counts=counts)), encoding="utf-8")
         return packer.verify_sidecar_shards(self.root)
 
+    def test_license_occurrences(self):
+        for histogram in ({"MIT": 1, "Apache-2.0": 1}, {"MIT": 2, "Apache-2.0": 1}, {"MIT": 3}):
+            with self.subTest(histogram=histogram):
+                self.manifest["spdx_licenses_seen"] = histogram
+                receipt = self.verify(self.counts)
+                self.assertTrue(receipt["verified"], receipt["errors"])
+
+    def test_invalid_license_occurrences(self):
+        for value in (True, False, 0, -1, None, "2", 2.0, 2.5, [], {}):
+            with self.subTest(value=value):
+                self.manifest["spdx_licenses_seen"] = {"MIT": 3, "Apache-2.0": value}
+                receipt = self.verify(self.counts)
+                self.assertFalse(receipt["verified"])
+                self.assertFalse(receipt["sidecar_token_stream_ok"])
+                self.assertIn("spdx_licenses_seen", " ".join(receipt["errors"]))
+
+    def test_too_few_license_occurrences(self):
+        self.manifest["spdx_licenses_seen"] = {"MIT": 1}
+        receipt = self.verify(self.counts)
+        self.assertFalse(receipt["verified"])
+        self.assertFalse(receipt["sidecar_token_stream_ok"])
+        self.assertIn("spdx_licenses_seen", " ".join(receipt["errors"]))
+
     def test_valid_totals(self):
         receipt = self.verify(self.counts)
         self.assertTrue(receipt["verified"], receipt["errors"])
