@@ -1346,6 +1346,26 @@ def save_sidecar_atomic_checkpoint(
     return meta_out
 
 
+def _align_zero_adamw_steps(optimizer: torch.optim.Optimizer) -> None:
+    """Repair rank-local AdamW counters after a ZeRO-1 checkpoint restore."""
+    if not isinstance(optimizer, ZeroRedundancyOptimizer):
+        return
+    local = optimizer.optim
+    if not isinstance(local, torch.optim.AdamW):
+        return
+    # PyTorch 2.5.1 ZeRO moves scalar state to CPU even for fused AdamW.
+    # Ordinary AdamW keeps its counters on the host intentionally.
+    for group in local.param_groups:
+        if not (group.get("fused") or group.get("capturable")):
+            continue
+        for param in group["params"]:
+            state = local.state.get(param)
+            if state and torch.is_tensor(state.get("step")):
+                step = state["step"]
+                if step.device != param.device:
+                    state["step"] = step.to(device=param.device)
+
+
 def load_sidecar_atomic_checkpoint(
     latest_dir: Path,
     *,
@@ -1408,6 +1428,7 @@ def load_sidecar_atomic_checkpoint(
     sidecar.load_state_dict(ck["sidecar_state_dict"])
     if ck.get("optimizer_state_dict"):
         optimizer.load_state_dict(ck["optimizer_state_dict"])
+        _align_zero_adamw_steps(optimizer)
     _restore_tier2_state(tier2_engram, ck.get("tier2_engram_state"))
 
     if bool(ck.get("qat_active", False)):
