@@ -477,7 +477,9 @@ def iter_input_rows(
     lname = file_path.name.lower()
     if lname.endswith(".parquet"):
         pf = pq.ParquetFile(file_path)
-        avail = set(pf.schema.names)
+        # Project top-level Arrow fields, not Parquet leaves such as "element"
+        # inside a list of licenses or "license" inside a metadata struct.
+        avail = set(pf.schema_arrow.names)
         if text_col not in avail:
             raise ValueError(
                 f"Parquet file {file_path} missing --text-col {text_col!r}; available columns: {sorted(avail)}"
