@@ -49,6 +49,28 @@ class ManifestCountsTest(unittest.TestCase):
         path.write_text(json.dumps(dict(self.manifest, counts=counts)), encoding="utf-8")
         return packer.verify_sidecar_shards(self.root)
 
+    def test_numeric_zero_overlap(self):
+        for zero in (0, 0.0):
+            with self.subTest(zero=zero):
+                self.manifest["sealed_vault_overlap_rate"] = zero
+                receipt = self.verify(self.counts)
+                self.assertTrue(receipt["verified"], receipt["errors"])
+
+    def test_invalid_audit_fields(self):
+        invalid = {"sealed_vault_overlap_rate": (False, "0", 0.01, -1, None, [], {})}
+        for key, token in (("bos_token_id", packer.TOK_BOS), ("eos_token_id", packer.TOK_EOS)):
+            invalid[key] = (str(token), float(token), token + 0.5, token + 1, None, [], {})
+        for key, values in invalid.items():
+            original = self.manifest[key]
+            for value in values:
+                with self.subTest(key=key, value=value):
+                    self.manifest[key] = value
+                    receipt = self.verify(self.counts)
+                    self.assertFalse(receipt["verified"])
+                    self.assertFalse(receipt["sidecar_token_stream_ok"])
+                    self.assertIn(key, " ".join(receipt["errors"]))
+            self.manifest[key] = original
+
     def test_license_occurrences(self):
         for histogram in ({"MIT": 1, "Apache-2.0": 1}, {"MIT": 2, "Apache-2.0": 1}, {"MIT": 3}):
             with self.subTest(histogram=histogram):

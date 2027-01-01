@@ -1125,12 +1125,14 @@ def verify_sidecar_shards(output_dir: str | Path) -> Dict[str, Any]:
         errors.append(
             f"vault_signatures_sha256 mismatch: {manifest.get('vault_signatures_sha256')!r} != {EXPECTED_VAULT_SHA256!r}"
         )
-    if float(manifest.get("sealed_vault_overlap_rate", -1.0)) != 0.0:
-        errors.append(
-            f"sealed_vault_overlap_rate must be 0.0, got {manifest.get('sealed_vault_overlap_rate')!r}"
-        )
-    if int(manifest.get("bos_token_id", -1)) != TOK_BOS or int(manifest.get("eos_token_id", -1)) != TOK_EOS:
-        errors.append("Manifest bos_token_id / eos_token_id mismatch (expected 65472 / 65473)")
+    # JSON booleans compare equal to integers. Do not coerce strings or truncate IDs.
+    overlap = manifest.get("sealed_vault_overlap_rate")
+    if type(overlap) not in (int, float) or overlap != 0:
+        errors.append(f"sealed_vault_overlap_rate must be numeric zero, got {overlap!r}")
+    for key, expected in (("bos_token_id", TOK_BOS), ("eos_token_id", TOK_EOS)):
+        value = manifest.get(key)
+        if type(value) is not int or value != expected:
+            errors.append(f"Manifest {key} must be the integer {expected}, got {value!r}")
 
     # 2. Verify every recorded SPDX license passes the gate
     spdx_seen = manifest.get("spdx_licenses_seen")
