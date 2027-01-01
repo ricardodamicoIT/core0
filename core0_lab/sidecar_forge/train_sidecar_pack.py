@@ -319,13 +319,9 @@ class SidecarTokenStream:
         self.domain_offset = int(domain_offset)
         self.allow_synthetic = bool(allow_synthetic)
 
-        self.shard_files: List[Path] = []
-        if shard_dir is not None and Path(shard_dir).is_dir():
-            files = sorted(
-                p for p in Path(shard_dir).rglob("*")
-                if p.is_file() and p.suffix in (".u16", ".bin") and "offsets" not in p.name
-            )
-            self.shard_files = files
+        self._shard_dir = Path(shard_dir) if shard_dir is not None else None
+        self.shard_files = self._discover_shards()
+        self._shard_hashes: Optional[Dict[str, str]] = None
         if not self.shard_files and not self.allow_synthetic:
             raise FileNotFoundError(
                 f"Stream {self.name!r} found 0 uint16 (.u16/.bin) shards in {shard_dir!r}! "
@@ -350,6 +346,29 @@ class SidecarTokenStream:
         self.window_idx: int = self.rank
         self.global_window_cursor: int = self.rank
         self.batches_served: int = 0
+
+    def _discover_shards(self) -> List[Path]:
+        if self._shard_dir is None or not self._shard_dir.is_dir():
+            return []
+        return sorted(
+            p for p in self._shard_dir.rglob("*")
+            if p.is_file() and p.suffix in (".u16", ".bin") and "offsets" not in p.name
+        )
+
+    def _hash_shards(self) -> Dict[str, str]:
+        if self._shard_dir is None:
+            return {}
+        return {
+            p.relative_to(self._shard_dir).as_posix(): _sha256_file(p)
+            for p in self.shard_files
+        }
+
+    def _snapshot_shards(self) -> Dict[str, str]:
+        # Inputs must remain read-only. Pin bytes before first use, then
+        # avoid another full read at every periodic checkpoint.
+        if self._shard_hashes is None:
+            self._shard_hashes = self._hash_shards()
+        return self._shard_hashes
 
     def _get_mmap(self, f_idx: int) -> np.ndarray:
         if f_idx not in self._mmap_cache:
@@ -402,6 +421,7 @@ class SidecarTokenStream:
         return x, y
 
     def next_batch(self, batch_size: int) -> Dict[str, torch.Tensor]:
+        self._snapshot_shards()
         xs: List[np.ndarray] = []
         ys: List[np.ndarray] = []
         for _ in range(int(batch_size)):
@@ -428,6 +448,7 @@ class SidecarTokenStream:
             "batches_served": int(self.batches_served),
             "num_files": len(self.shard_files),
             "shard_names": [p.name for p in self.shard_files],
+            "shard_sha256": self._snapshot_shards().copy(),
         }
 
     def load_state_dict(self, state: Dict[str, Any]) -> None:
@@ -438,6 +459,21 @@ class SidecarTokenStream:
                 f"Shard manifest mismatch resuming stream {self.name!r}: "
                 f"saved {len(saved_names)} files != current {len(cur_names)} files"
             )
+        # Re-read every file on restore, even when reusing a stream instance.
+        # Relative paths permit relocation and distinguish duplicate basenames.
+        if self._discover_shards() != self.shard_files:
+            raise ValueError(f"Shard inventory changed for stream {self.name!r}")
+        saved_hashes = state.get("shard_sha256")
+        if self.shard_files and not isinstance(saved_hashes, dict):
+            raise ValueError(
+                f"Missing shard_sha256 for stream {self.name!r}. "
+                "Legacy file-backed checkpoints cannot verify the original dataset."
+            )
+        current = self._hash_shards()
+        if saved_hashes is not None and saved_hashes != current:
+            raise ValueError(f"Shard SHA-256 or relative path mismatch for stream {self.name!r}")
+        self._mmap_cache.clear()
+        self._shard_hashes = current
         self.file_idx = int(state.get("file_idx", 0))
         if self.shard_files:
             self.file_idx %= len(self.shard_files)
