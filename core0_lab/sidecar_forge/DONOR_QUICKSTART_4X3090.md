@@ -19,6 +19,8 @@ Supported `--lang` domains for Box #2: `python`, `rust`, `cpp`, `typescript`, `s
 ### Preparing & Packing Domain Datasets
 See **[DATASET_SPEC.md](DATASET_SPEC.md)** and **[pack_sidecar_shards.py](pack_sidecar_shards.py)** for the turnkey, agent-friendly CPU dataset packer (enforces permissive SPDX licenses, exact dedup, `0.0%` Sealed-Vault decontamination, stranger-domain quarantine, exact Core 0 `64K` tokenization, and `--verify-only` cryptographic auditing). Pass **`--shard-dir <packed_output_dir>/train`** to `core0_donor_run.sh` so the deterministic `1%` validation split in `val/` stays held out.
 
+The reader searches subdirectories for token files. Keep only training shards and their offsets in this tree. Pass the official neutral replay directory separately with `--neg-anchor-dir`. For existing inputs, `start --dry-run` checks for pack manifests, validation and replay directories, nested symlinks and overlapping domain/replay paths before building the command. A missing example path is allowed in dry runs. Always verify the actual pack and its inventory before training.
+
 ---
 
 ## 2. One-Time Setup (~3 Minutes)
@@ -113,7 +115,7 @@ The morning curfew (`--until-hhmm 07:00`) automatically subtracts a 4-minute saf
 ### Option A: Simple User `crontab -e` (23:00 → 07:00)
 ```cron
 # Start Box #1 every night at 23:00; automatically flushes & exits before 07:00
-0 23 * * * /home/donor/core0/core0_lab/sidecar_forge/core0_donor_run.sh start --box coding-1.5b --gpus 4 --until-hhmm 07:00 --timezone America/New_York --trunk-checkpoint /data/core0_500m_latest --shard-dir /data/shards/coding --neg-anchor-dir /data/shards/core0_neg_anchor --output-dir /data/core0_sidecars >> /data/core0_sidecars/cron.log 2>&1
+0 23 * * * /home/donor/core0/core0_lab/sidecar_forge/core0_donor_run.sh start --box coding-1.5b --gpus 4 --until-hhmm 07:00 --timezone America/New_York --trunk-checkpoint /data/core0_500m_latest --shard-dir /data/shards/coding/train --neg-anchor-dir /data/shards/core0_neg_anchor --output-dir /data/core0_sidecars >> /data/core0_sidecars/cron.log 2>&1
 ```
 
 ### Option B: `systemd` User Timer (`~/.config/systemd/user/core0-donor.timer`)
@@ -145,7 +147,7 @@ export HF_TOKEN="hf_your_single_repo_write_token"
     --until-hhmm 07:00 \
     --hf-upload-repo your-handle/core0-sidecars \
     --trunk-checkpoint /data/core0_500m_latest \
-    --shard-dir /data/shards/coding \
+    --shard-dir /data/shards/coding/train \
     --neg-anchor-dir /data/shards/core0_neg_anchor \
     --output-dir /data/core0_sidecars
 ```

@@ -24,7 +24,7 @@
 #
 # Example Nightly Cron (23:00 start, 07:00 curfew, Box #1 on 4x RTX 3090):
 #   0 23 * * * /path/to/core0_donor_run.sh start --box coding-1.5b --gpus 4 --until-hhmm 07:00 \
-#       --trunk-checkpoint /data/core0_500m --shard-dir /data/core0_shards --output-dir /data/core0_out
+#       --trunk-checkpoint /data/core0_500m --shard-dir /data/core0_shards/train --neg-anchor-dir /data/core0_neg_anchor --output-dir /data/core0_out
 
 set -euo pipefail
 
@@ -85,7 +85,7 @@ Hardware & Schedule Options:
 
 Paths & Sync Options:
   --trunk-checkpoint PATH      Host path to frozen Core0-500M checkpoint dir (optional in --smoke-test)
-  --shard-dir PATH             Host path to domain uint16 shards (or root with <lang>/ & neg_anchor/)
+  --shard-dir PATH             Training shards only (use the packer output train/ subdirectory)
   --neg-anchor-dir PATH        Host path to Core0-Neg-Anchor uint16 shards (optional override)
   --output-dir PATH            Host output directory for checkpoints & .omnipack exports
   --hf-upload-repo OWNER/REPO  Opt-in single-repo HF sync (reads HF_TOKEN from env ONLY!)
@@ -399,6 +399,34 @@ if [[ "${SUBCMD}" == "stop" ]]; then
         exit 0
     fi
     exit "${exit_code}"
+fi
+
+# The trainer recursively reads token files. Check the host layout before a
+# bind mount hides the original directory name and its sibling splits.
+if [[ -n "${SHARD_DIR}" ]]; then
+    if [[ -d "${SHARD_DIR}" ]]; then
+        shard_root="$(CDPATH= cd -P -- "${SHARD_DIR}" && pwd -P)" || exit 2
+        # Match the selected directory itself, nested packs and split markers.
+        # Do not follow directory symlinks during the recursive scan.
+        if ! marker="$(find "${shard_root}" \( -name shard_manifest.json -o -name val \
+            -o -name neg_anchor -o -name core0_neg_anchor -o -type l \) -print -quit)"; then
+            echo "[core0_donor] ERROR: Cannot inspect --shard-dir." >&2
+            exit 2
+        fi
+        if [[ -d "${NEG_ANCHOR_DIR}" ]]; then
+            anchor_root="$(CDPATH= cd -P -- "${NEG_ANCHOR_DIR}" && pwd -P)" || exit 2
+            if [[ "${anchor_root}/" == "${shard_root}/"* || "${shard_root}/" == "${anchor_root}/"* ]]; then
+                marker="overlapping domain and neutral directories"
+            fi
+        fi
+        if [[ -n "${marker}" ]]; then
+            echo "[core0_donor] ERROR: --shard-dir must contain training shards only, without symlinks. Select train/ and pass neutral shards separately with --neg-anchor-dir." >&2
+            exit 2
+        fi
+    elif [[ "${DRY_RUN}" == "0" ]]; then
+        echo "[core0_donor] ERROR: --shard-dir must be an existing directory." >&2
+        exit 2
+    fi
 fi
 
 # Auto-detect backend (CUDA nvidia-smi vs ROCm /dev/kfd)
