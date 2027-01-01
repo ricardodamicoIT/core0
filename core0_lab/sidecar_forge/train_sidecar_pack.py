@@ -1390,6 +1390,43 @@ def _sync_bool_flag_max(flag: bool, device: torch.device, world_size: int, pg: O
     return bool(int(t.item()) > 0)
 
 
+def _domain_microbatches(steps: int, accumulation: int, neg_ratio: float) -> int:
+    """Count domain reads through an absolute step, including the partial cycle."""
+    if steps < 0 or accumulation <= 0 or not 0.0 <= neg_ratio <= 1.0:
+        raise ValueError("Invalid step count, accumulation or replay ratio")
+    threshold = int(round(neg_ratio * 100.0))
+    # The trainer's multiplier 37 visits each residue once per 100 microbatches.
+    cycles, tail = divmod(steps * accumulation, 100)
+    return cycles * (100 - threshold) + sum(
+        (i * 37) % 100 >= threshold for i in range(tail)
+    )
+
+
+def _check_domain_budget(
+    stream: SidecarTokenStream, completed: int, target: int,
+    micro_batch: int, accumulation: int, neg_ratio: float,
+) -> None:
+    """Reject a plan that would wrap any rank, without advancing the reader."""
+    if not stream.shard_files:
+        raise ValueError("--single-pass-domain requires file-backed domain shards")
+    if micro_batch <= 0 or target < completed:
+        raise ValueError("Invalid microbatch size or target before the resumed step")
+    width = stream.world_size * micro_batch
+    batches = _domain_microbatches(completed, accumulation, neg_ratio)
+    expected = stream.rank + width * batches
+    if stream.global_window_cursor != expected or stream.batches_served != batches:
+        raise ValueError(
+            f"Domain cursor mismatch on rank {stream.rank} at step {completed}: "
+            f"expected cursor {expected} and {batches} batches"
+        )
+    required = width * _domain_microbatches(target, accumulation, neg_ratio)
+    if required > stream._total_windows:
+        raise ValueError(
+            f"Step {target} requires {required} domain windows, "
+            f"only {stream._total_windows} available without reuse"
+        )
+
+
 def run_sidecar_training(args: argparse.Namespace) -> Dict[str, Any]:
     global _SIGNAL_RECEIVED
     _SIGNAL_RECEIVED = None
@@ -1575,6 +1612,19 @@ def run_sidecar_training(args: argparse.Namespace) -> Dict[str, Any]:
                 f"vram_cap={hw.vram_ceiling_gib}GiB tier2={'on' if tier2_engram else 'off'}",
                 flush=True,
             )
+
+        if getattr(args, "single_pass_domain", False):
+            # All ranks must agree to proceed before any rank enters forward.
+            budget_error = ""
+            try:
+                _check_domain_budget(
+                    domain_stream, global_step, max_steps, micro_bs, grad_accum,
+                    float(args.neg_anchor_ratio),
+                )
+            except ValueError as exc:
+                budget_error = str(exc)
+            if _sync_bool_flag_max(bool(budget_error), device, world_size, None):
+                raise ValueError(budget_error or "A peer rejected the single-pass domain budget")
 
         use_amp = bool(hw.bf16_supported and device.type == "cuda")
         use_grad_ckpt = bool(args.grad_ckpt and device.type == "cuda")
@@ -1934,6 +1984,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--micro-batch-size", type=int, default=2)
     p.add_argument("--grad-accum-steps", type=int, default=8)
     p.add_argument("--max-steps", type=int, default=1000)
+    p.add_argument(
+        "--single-pass-domain", action="store_true",
+        help="Reject a domain cursor inconsistent with the resumed step or a --max-steps "
+             "target that would reuse domain windows. Neutral replay is unchanged.",
+    )
     p.add_argument("--num-loops", type=int, default=2)
     p.add_argument("--chunk-ce-size", type=int, default=512)
     p.add_argument("--optimizer", choices=["adamw", "muon"], default="adamw")
