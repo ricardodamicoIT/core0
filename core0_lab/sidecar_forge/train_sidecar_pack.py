@@ -428,6 +428,9 @@ class SidecarTokenStream:
             "batches_served": int(self.batches_served),
             "num_files": len(self.shard_files),
             "shard_names": [p.name for p in self.shard_files],
+            "rank": self.rank,
+            "world_size": self.world_size,
+            "seq_len": self.seq_len,
         }
 
     def load_state_dict(self, state: Dict[str, Any]) -> None:
@@ -438,12 +441,47 @@ class SidecarTokenStream:
                 f"Shard manifest mismatch resuming stream {self.name!r}: "
                 f"saved {len(saved_names)} files != current {len(cur_names)} files"
             )
-        self.file_idx = int(state.get("file_idx", 0))
+        # Older checkpoints lack explicit geometry. Check every supplied field
+        # and validate the absolute cursor against the last window actually read.
+        for key, expected in (("rank", self.rank), ("world_size", self.world_size),
+                              ("seq_len", self.seq_len), ("num_files", len(cur_names))):
+            if key in state and (type(state[key]) is not int or state[key] != expected):
+                raise ValueError(f"Stream {self.name!r}: incompatible {key}")
+        if state.get("name", self.name) != self.name:
+            raise ValueError(f"Stream {self.name!r}: name mismatch")
+
+        def counter(key: str) -> int:
+            value = state.get(key)
+            if type(value) is not int or value < 0:
+                raise ValueError(f"Stream {self.name!r}: invalid {key}")
+            return value
+
+        file_idx = counter("file_idx")
+        window_idx = counter("window_idx")
+        cursor = counter("global_window_cursor")
+        batches = counter("batches_served")
+        if cursor < self.rank or (cursor - self.rank) % self.world_size:
+            raise ValueError(f"Stream {self.name!r}: cursor belongs to another rank")
         if self.shard_files:
-            self.file_idx %= len(self.shard_files)
-        self.window_idx = int(state.get("window_idx", self.rank))
-        self.global_window_cursor = int(state.get("global_window_cursor", self.window_idx))
-        self.batches_served = int(state.get("batches_served", 0))
+            reads = (cursor - self.rank) // self.world_size
+            if reads < batches or (batches == 0 and reads != 0):
+                raise ValueError(f"Stream {self.name!r}: inconsistent batch count")
+            if reads == 0:
+                valid = (file_idx, window_idx) == (0, self.rank)
+            else:
+                # Only the last physical position wraps, never the saved cursor.
+                last = (cursor - self.world_size) % self._total_windows
+                valid = (
+                    file_idx < len(self._file_windows)
+                    and window_idx < self._file_windows[file_idx]
+                    and sum(self._file_windows[:file_idx]) + window_idx == last
+                )
+            if not valid:
+                raise ValueError(f"Stream {self.name!r}: inconsistent last window")
+
+        # A rejected restore must leave a live reader untouched.
+        self.file_idx, self.window_idx = file_idx, window_idx
+        self.global_window_cursor, self.batches_served = cursor, batches
 
 
 # ---------------------------------------------------------------------------
