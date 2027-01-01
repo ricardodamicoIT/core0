@@ -1074,6 +1074,41 @@ def save_sidecar_atomic_checkpoint(
     return meta_out
 
 
+def _load_verified_sidecar_state(latest_dir: Path) -> Dict[str, Any]:
+    """Detect incomplete saves of trusted local state, not authenticate external weights."""
+    state_path = latest_dir / "trainer_state.pt"
+    meta_path = latest_dir / "metadata.json"
+    for path in (meta_path, state_path):
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"Incomplete sidecar checkpoint: expected a regular file at {path}")
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if not isinstance(meta, dict) or meta.get("schema_version") != "sidecar_forge_ckpt_v1":
+        raise ValueError("Invalid sidecar checkpoint metadata")
+    if meta.get("trainer_state_file") != state_path.name:
+        raise ValueError("Unexpected trainer_state_file in sidecar checkpoint metadata")
+    expected_size = meta.get("trainer_state_bytes")
+    expected_hash = meta.get("trainer_state_sha256")
+
+    # The writer replaces the state and metadata separately. Keep the same
+    # descriptor through verification and load, even if a new save is renamed.
+    with state_path.open("rb") as source:
+        if type(expected_size) is not int or expected_size != os.fstat(source.fileno()).st_size:
+            raise ValueError("Sidecar checkpoint byte count mismatch")
+        digest = hashlib.sha256()
+        for block in iter(lambda: source.read(8 * 1024 * 1024), b""):
+            digest.update(block)
+        if digest.hexdigest() != expected_hash:
+            raise ValueError("Sidecar checkpoint SHA-256 mismatch")
+        source.seek(0)
+        ck = load_atomic_checkpoint(source, map_location="cpu")
+
+    for key in ("schema_version", "pack_name", "optimizer_kind", "world_size",
+                "global_step", "total_tokens", "qat_active"):
+        if key not in meta or key not in ck or meta[key] != ck[key]:
+            raise ValueError(f"Sidecar checkpoint metadata mismatch: {key}")
+    return ck
+
+
 def load_sidecar_atomic_checkpoint(
     latest_dir: Path,
     *,
@@ -1091,10 +1126,7 @@ def load_sidecar_atomic_checkpoint(
     world_size: int,
 ) -> Dict[str, Any]:
     """Validate manifest and restore sidecar, optimizer, Tier-2 Engram, cursors, and CPU+CUDA RNG."""
-    state_path = latest_dir / "trainer_state.pt"
-    if not state_path.is_file():
-        raise FileNotFoundError(f"Sidecar checkpoint not found: {state_path}")
-    ck = load_atomic_checkpoint(state_path, map_location="cpu")
+    ck = _load_verified_sidecar_state(latest_dir)
 
     if ck.get("schema_version") != "sidecar_forge_ckpt_v1":
         raise ValueError(f"Unsupported checkpoint schema_version: {ck.get('schema_version')!r}")
@@ -1541,7 +1573,10 @@ def run_sidecar_training(args: argparse.Namespace) -> Dict[str, Any]:
         total_tokens = 0
         qat_active = False
 
-        if args.resume and (latest_dir / "trainer_state.pt").is_file():
+        if args.resume and any(
+            path.exists() or path.is_symlink()
+            for path in (latest_dir / "trainer_state.pt", latest_dir / "metadata.json")
+        ):
             resumed = load_sidecar_atomic_checkpoint(
                 latest_dir,
                 sidecar=sidecar,

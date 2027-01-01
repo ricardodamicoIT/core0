@@ -35,7 +35,7 @@ import signal
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, BinaryIO, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
@@ -1098,8 +1098,9 @@ def save_atomic_checkpoint(path: Path | str, payload: Dict[str, Any]) -> Path:
     return dest
 
 
-def load_atomic_checkpoint(path: Path | str, map_location: str = "cpu") -> Dict[str, Any]:
-    return torch.load(Path(path), map_location=map_location, weights_only=False)
+def load_atomic_checkpoint(path: Path | str | BinaryIO, map_location: str = "cpu") -> Dict[str, Any]:
+    """Load trusted training state from a path or an already verified, open stream."""
+    return torch.load(path, map_location=map_location, weights_only=False)
 
 
 # ---------------------------------------------------------------------------
