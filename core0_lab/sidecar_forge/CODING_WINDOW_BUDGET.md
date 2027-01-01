@@ -54,6 +54,51 @@ for step in (lo, hi):
 | 1,724 | 77,240 | 33,096 | 18 |
 | 1,725 | 77,280 | 33,120 | −22 |
 
+## A measured 5B boundary across four ranks
+
+A separate CPU pack contained **5,000,000,005 training tokens in 51 shards**. Its single validation shard (50,317,798 tokens) is excluded. With the same recipe, the last complete step before Coding wraps is **54,495**. This is a data ceiling, independent of GPU speed or time available.
+
+| Completed steps | Coding windows | Neutral training windows | Coding windows left |
+| ---: | ---: | ---: | ---: |
+| 54,494 | 2,441,328 | 1,046,288 | 51 |
+| 54,495 | 2,441,376 | 1,046,304 | 3 |
+| 54,496 | 2,441,424 | 1,046,320 | −45 |
+
+Treating the shards as one continuous file gives 2,441,406 windows, **27 too many**. After step 54,495 the next absolute cursors are 2,441,376 through 2,441,379. Rank 3 is already at capacity. If another Coding microbatch starts, rank 3’s first read wraps to window zero while the other ranks still have one fresh window each. Check the entire next step across all ranks before reading.
+
+This independent check walks the selector one microbatch at a time. To regenerate the histogram from a verified manifest, count the frequencies of `max(0, (s["num_tokens"] - 1) // 2048)` for each `s` in `train_shards`.
+
+```python
+# Histogram of usable windows per training shard. No token files required.
+histogram = {
+    57: 1, 48820: 1, 48821: 1, 48822: 1, 48823: 1,
+    48824: 1, 48825: 3, 48826: 7, 48827: 25, 48828: 10,
+}
+capacity = sum(w * count for w, count in histogram.items())
+assert sum(histogram.values()) == 51 and capacity == 2_441_379
+ranks, batch, accum = 4, 2, 8
+coding = neutral = 0
+for step in range(1, 54_497):
+    for mb in range((step - 1) * accum, step * accum):
+        if (mb * 37) % 100 < 30:
+            neutral += ranks * batch
+        else:
+            coding += ranks * batch
+    if step == 54_495:
+        assert (coding, neutral) == (2_441_376, 1_046_304)
+        assert neutral + ranks + 1 == 1_046_309  # Include rank zero's export probe.
+        before = coding
+
+assert coding - before == 48
+reused = [
+    sum(i >= capacity for i in range(before + r, coding, ranks))
+    for r in range(ranks)
+]
+assert reused == [11, 11, 11, 12]
+```
+
+At the boundary, training consumes 4,999,938,048 Coding tokens and 2,142,830,592 neutral tokens. A combined counter of 7,142,768,640 tokens is therefore consistent with a single Coding pass. For a single final export without neutral reuse, the official neutral input must provide at least **1,046,309 complete windows** including the probe described below. Recompute the limit if either input or any recipe parameter changes.
+
 ## Check the cursor before loading it
 
 For a training checkpoint, the expected cursor is absolute. Applying modulo before validation hides both negative values and previous passes. Under the example settings, the following checks apply to each domain cursor before any stream state is changed. Validate the checkpoint step and recipe independently.
