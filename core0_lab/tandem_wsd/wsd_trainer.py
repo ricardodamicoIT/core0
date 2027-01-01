@@ -1137,7 +1137,7 @@ def pack_uint32_for_save(obj: Any) -> Any:
             (k, pack_uint32_for_save(v)) for k, v in obj.items()
         )
         if hasattr(obj, "_metadata"):
-            out_od._metadata = getattr(obj, "_metadata")  # type: ignore[attr-defined]
+            out_od._metadata = pack_uint32_for_save(getattr(obj, "_metadata"))  # type: ignore[attr-defined]
         return out_od
     if isinstance(obj, dict):
         return {k: pack_uint32_for_save(v) for k, v in obj.items()}
@@ -1164,7 +1164,7 @@ def unpack_uint32_from_load(obj: Any) -> Any:
                 (k, unpack_uint32_from_load(v)) for k, v in obj.items()
             )
             if hasattr(obj, "_metadata"):
-                out_od._metadata = getattr(obj, "_metadata")  # type: ignore[attr-defined]
+                out_od._metadata = unpack_uint32_from_load(getattr(obj, "_metadata"))  # type: ignore[attr-defined]
             return out_od
         return {k: unpack_uint32_from_load(v) for k, v in obj.items()}
     if isinstance(obj, list):
