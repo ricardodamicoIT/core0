@@ -67,7 +67,11 @@ from core0_lab.pack_forge.rezero_moe_sidecar import (
     RoutingDecision,
     SidecarConfig,
 )
-from core0_lab.pack_forge.trunk_backbone import Core0LoopedTrunk
+from core0_lab.pack_forge.trunk_backbone import (
+    Core0LoopedTrunk,
+    build_eod_causal_attn_mask,
+    build_eod_doc_ids,
+)
 from core0_lab.rdna4_speedup.phase0_lossless import (
     HeadParallelArmF3Engram,
     kahan_fp32_segment_reduce,
@@ -962,7 +966,11 @@ class Tier2CartridgeEngram(nn.Module):
         return delta.to(target_dtype) if target_dtype is not None else delta
 
     def _extract_order_keys(
-        self, canon_ids: torch.Tensor, valid_mask: Optional[torch.Tensor] = None
+        self,
+        canon_ids: torch.Tensor,
+        valid_mask: Optional[torch.Tensor] = None,
+        *,
+        doc_ids: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         bsz, seq_len = canon_ids.shape
         device = canon_ids.device
@@ -978,6 +986,8 @@ class Tier2CartridgeEngram(nn.Module):
             if seq_len > offset:
                 out[:, offset:] = canon_ids[:, :-offset]
                 valid[:, offset:] = v0[:, :-offset] & v0[:, offset:]
+                if doc_ids is not None:
+                    valid[:, offset:] &= doc_ids[:, :-offset] == doc_ids[:, offset:]
             return out, valid
 
         t0 = canon_ids
@@ -1007,6 +1017,7 @@ class Tier2CartridgeEngram(nn.Module):
         record_bloom_for_ddp: bool = False,
         return_raw: bool = False,
         validate_bounds: bool = True,
+        doc_ids: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         if token_ids.ndim != 2:
             raise ValueError(f"Expected 2D token_ids [B, S], got {tuple(token_ids.shape)}")
@@ -1036,7 +1047,9 @@ class Tier2CartridgeEngram(nn.Module):
         )
         u_vec = uni_flat.view(bsz, seq_len, self.order_dim)
 
-        stacked_keys, stacked_valids = self._extract_order_keys(canon_ids, valid_mask=vm_norm)
+        stacked_keys, stacked_valids = self._extract_order_keys(
+            canon_ids, valid_mask=vm_norm, doc_ids=doc_ids
+        )
         if self.use_bloom and self.bloom_filters is not None:
             adm_list = []
             for o_idx, name in enumerate(self.ORDER_NAMES):
@@ -1848,6 +1861,17 @@ def compute_sidecar_weights_sha256(
     return h.hexdigest()
 
 
+def _sidecar_eod_context(
+    trunk: Core0LoopedTrunk, tokens: torch.Tensor
+) -> Tuple[Optional[int], Optional[torch.Tensor], Optional[torch.Tensor]]:
+    """Use the same EOS convention for attention, Tier-1 and Tier-2 lookbacks."""
+    if not trunk.config.eod_doc_masking:
+        return None, None, None
+    eos_id = int(trunk.config.eod_token_id)
+    doc_ids = build_eod_doc_ids(tokens, eod_token_id=eos_id)
+    return eos_id, doc_ids, build_eod_causal_attn_mask(doc_ids)
+
+
 @torch.no_grad()
 def calibrate_mount_profile(
     trunk: Core0LoopedTrunk,
@@ -1900,6 +1924,7 @@ def calibrate_mount_profile(
         toks = neutral_probe_tokens.to(device=device, dtype=torch.int64)
         if toks.ndim == 1:
             toks = toks.unsqueeze(0)
+        eos_id, doc_ids, attn_mask = _sidecar_eod_context(trunk, toks)
         bos_sys_mask = vectorized_bos_sys_mask_tensor(toks).to(device=device)
         valid_mask = ~bos_sys_mask
 
@@ -1909,14 +1934,18 @@ def calibrate_mount_profile(
         cos, sin = trunk.rope(seq_len, device=x.device, dtype=x.dtype)
 
         if tier1_engram is not None and trunk.config.tier1_engram_layer == 0:
-            e_t1 = tier1_engram(toks, update_bloom=False, validate_bounds=False)
+            e_t1 = tier1_engram(
+                toks, update_bloom=False, validate_bounds=False, eod_token_id=eos_id
+            )
             x = x + trunk.tier1_engram_proj(e_t1.to(trunk.tier1_engram_proj.weight.dtype)).to(x.dtype)
 
         for block in trunk.prelude:
-            x, _ = block(x, cos, sin, shared_kv=None)
+            x, _ = block(x, cos, sin, shared_kv=None, attn_mask=attn_mask)
 
         if tier1_engram is not None and trunk.config.tier1_engram_layer == 2:
-            e_t1 = tier1_engram(toks, update_bloom=False, validate_bounds=False)
+            e_t1 = tier1_engram(
+                toks, update_bloom=False, validate_bounds=False, eod_token_id=eos_id
+            )
             e_in = e_t1.to(trunk.tier1_engram_proj.weight.dtype)
             if trunk.tier1_engram_ctx_gate is not None and trunk.tier1_engram_norm is not None:
                 bsz_t, seq_t, _ = x.shape
@@ -1934,7 +1963,7 @@ def calibrate_mount_profile(
         clean_e0 = x
         clean_inj = trunk.w_inj(clean_e0)
         clean_state = trunk._loop_inject(clean_e0, clean_e0, clean_inj, use_ckpt=False)
-        clean_sock1_h, _ = trunk.core[0](clean_state, cos, sin, shared_kv=None)
+        clean_sock1_h, _ = trunk.core[0](clean_state, cos, sin, shared_kv=None, attn_mask=attn_mask)
 
         h_valid = clean_sock1_h[valid_mask]  # [N_valid, H]
         n_total = int(h_valid.shape[0])
@@ -2020,7 +2049,9 @@ def calibrate_mount_profile(
             prev_t2 = tier2_engram.training
             tier2_engram.eval()
             try:
-                e_t2 = tier2_engram(toks, update_bloom=False, validate_bounds=False)
+                e_t2 = tier2_engram(
+                    toks, update_bloom=False, validate_bounds=False, doc_ids=doc_ids
+                )
                 t2_d = tier2_engram.project_to_layer2(e_t2, target_dtype=e_0.dtype)
                 t2_d = torch.where(valid_mask.unsqueeze(-1), t2_d, torch.zeros_like(t2_d))
                 e_0 = e_0 + t2_d
@@ -2084,14 +2115,14 @@ def calibrate_mount_profile(
             state = trunk._loop_inject(state, e_0, inj_e0, use_ckpt=False)
             for c_idx, block in enumerate(trunk.core):
                 kv_in = shared_kv[c_idx] if (trunk.config.use_shared_kv and r > 0) else None
-                state, kv_out = block(state, cos, sin, shared_kv=kv_in)
+                state, kv_out = block(state, cos, sin, shared_kv=kv_in, attn_mask=attn_mask)
                 if r == 0 and trunk.config.use_shared_kv:
                     shared_kv[c_idx] = kv_out
                 if c_idx < len(core_sockets):
                     state = _audit_socket_step(core_sockets[c_idx], state, r)
 
         for d_idx, block in enumerate(trunk.coda):
-            state, _ = block(state, cos, sin, shared_kv=None)
+            state, _ = block(state, cos, sin, shared_kv=None, attn_mask=attn_mask)
             if d_idx == trunk.config.n_coda - 1:
                 state = _audit_socket_step("coda_final", state, 0)
 
@@ -2195,24 +2226,30 @@ def forward_frozen_trunk_with_sidecar(
                 "injection (sockets receive e_pack=None); disable use_engram_context_gate."
             )
 
+    eos_id, doc_ids, attn_mask = _sidecar_eod_context(trunk, token_ids)
+
     # 1. Frozen Prelude + Frozen Tier-1 Engram under no_grad()
     with torch.no_grad():
         x = trunk.w_in(trunk.embed_tokens(token_ids))
         cos, sin = trunk.rope(seq_len, device=x.device, dtype=x.dtype)
 
         if tier1_engram is not None and trunk.config.tier1_engram_layer == 0:
-            e_t1 = tier1_engram(token_ids, update_bloom=False, validate_bounds=False)
+            e_t1 = tier1_engram(
+                token_ids, update_bloom=False, validate_bounds=False, eod_token_id=eos_id
+            )
             e_in = e_t1 if torch.is_autocast_enabled() else e_t1.to(trunk.tier1_engram_proj.weight.dtype)
             x = x + trunk.tier1_engram_proj(e_in).to(x.dtype)
 
         h0 = x
         for p_idx, block in enumerate(trunk.prelude):
-            x, _ = block(x, cos, sin, shared_kv=None)
+            x, _ = block(x, cos, sin, shared_kv=None, attn_mask=attn_mask)
             if p_idx == 0:
                 h0 = x
 
         if tier1_engram is not None and trunk.config.tier1_engram_layer == 2:
-            e_t1 = tier1_engram(token_ids, update_bloom=False, validate_bounds=False)
+            e_t1 = tier1_engram(
+                token_ids, update_bloom=False, validate_bounds=False, eod_token_id=eos_id
+            )
             e_in = e_t1 if torch.is_autocast_enabled() else e_t1.to(trunk.tier1_engram_proj.weight.dtype)
             if trunk.tier1_engram_ctx_gate is not None and trunk.tier1_engram_norm is not None:
                 bsz_t, seq_t, _ = x.shape
@@ -2253,11 +2290,11 @@ def forward_frozen_trunk_with_sidecar(
                     b_state = b_state + f_noise_r0
                 for c_idx, block in enumerate(trunk.core):
                     kv_in = b_kv[c_idx] if (trunk.config.use_shared_kv and r > 0) else None
-                    b_state, kv_out = block(b_state, cos_det, sin_det, shared_kv=kv_in)
+                    b_state, kv_out = block(b_state, cos_det, sin_det, shared_kv=kv_in, attn_mask=attn_mask)
                     if r == 0 and trunk.config.use_shared_kv:
                         b_kv[c_idx] = kv_out
             for block in trunk.coda:
-                b_state, _ = block(b_state, cos_det, sin_det, shared_kv=None)
+                b_state, _ = block(b_state, cos_det, sin_det, shared_kv=None, attn_mask=attn_mask)
             u_base = trunk.w_out(trunk.final_norm(b_state)).detach()
 
     # 2. Layer-2 Tier-2 Engram Injection via dedicated frozen Orthogonal(gain=8.0) w_up_t2
@@ -2266,6 +2303,7 @@ def forward_frozen_trunk_with_sidecar(
             token_ids,
             update_bloom=update_tier2_bloom,
             record_bloom_for_ddp=record_tier2_bloom_for_ddp,
+            doc_ids=doc_ids,
             validate_bounds=False,
         )
         t2_delta = tier2_engram.project_to_layer2(e_t2, target_dtype=x_pre_t2.dtype)
@@ -2296,7 +2334,9 @@ def forward_frozen_trunk_with_sidecar(
         needs_ckpt = grad_ckpt and torch.is_grad_enabled() and (
             inp.requires_grad or (kv_in is not None and (kv_in[0].requires_grad or kv_in[1].requires_grad))
         )
-        return trunk._run_block(blk, inp, cos_det, sin_det, shared_kv=kv_in, use_ckpt=needs_ckpt)
+        return trunk._run_block(
+            blk, inp, cos_det, sin_det, shared_kv=kv_in, use_ckpt=needs_ckpt, attn_mask=attn_mask
+        )
 
     def _run_socket_checkpointed(
         sock_name: str,
