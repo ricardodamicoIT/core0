@@ -1235,23 +1235,25 @@ def verify_sidecar_shards(output_dir: str | Path) -> Dict[str, Any]:
                 total_val_tokens += exp_toks
                 total_val_docs += exp_docs
 
-    counts = manifest.get("counts") or {}
-    if int(counts.get("train_tokens", -1)) != total_train_tokens:
-        errors.append(
-            f"Manifest counts.train_tokens={counts.get('train_tokens')} != summed {total_train_tokens}"
-        )
-    if int(counts.get("val_tokens", -1)) != total_val_tokens:
-        errors.append(
-            f"Manifest counts.val_tokens={counts.get('val_tokens')} != summed {total_val_tokens}"
-        )
-    if int(counts.get("train_docs", -1)) != total_train_docs:
-        errors.append(
-            f"Manifest counts.train_docs={counts.get('train_docs')} != summed {total_train_docs}"
-        )
-    if int(counts.get("val_docs", -1)) != total_val_docs:
-        errors.append(
-            f"Manifest counts.val_docs={counts.get('val_docs')} != summed {total_val_docs}"
-        )
+    counts = manifest.get("counts")
+    if not isinstance(counts, dict):
+        errors.append("Manifest counts must be a JSON object")
+    else:
+        expected_counts = {
+            "train_tokens": total_train_tokens,
+            "val_tokens": total_val_tokens,
+            "train_docs": total_train_docs,
+            "val_docs": total_val_docs,
+            "total_tokens": total_train_tokens + total_val_tokens,
+            "accepted_docs": total_train_docs + total_val_docs,
+        }
+        for key, expected in expected_counts.items():
+            value = counts.get(key)
+            # bool is an int subclass. Never coerce, truncate or round receipt data.
+            if type(value) is not int or value != expected:
+                errors.append(
+                    f"Manifest counts.{key}={value!r} must be an integer equal to summed {expected}"
+                )
 
     # 4. Verify SidecarTokenStream can open train/ and serve a valid batch
     stream_ok = False
