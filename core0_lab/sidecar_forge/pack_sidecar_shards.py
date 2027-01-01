@@ -1040,10 +1040,14 @@ def verify_sidecar_shards(output_dir: str | Path) -> Dict[str, Any]:
                 errors.append(f"Missing doc_offsets file: {off_p}")
                 continue
 
-            exp_toks = int(entry["num_tokens"])
-            exp_docs = int(entry["num_docs"])
-            exp_bytes = int(entry["bytes"])
-            exp_off_bytes = int(entry["doc_offsets_bytes"])
+            fields = ("num_tokens", "num_docs", "bytes", "doc_offsets_bytes")
+            if any(type(entry.get(k)) is not int or entry[k] < 0 for k in fields):
+                errors.append(f"{entry['file']}: expected non-negative integer counts and sizes")
+                continue
+            exp_toks, exp_docs, exp_bytes, exp_off_bytes = (entry[k] for k in fields)
+
+            # Reject a damaged pair before mapping or indexing it. Still check later shards.
+            errors_before_pair = len(errors)
 
             actual_tok_bytes = tok_p.stat().st_size
             actual_off_bytes = off_p.stat().st_size
@@ -1056,16 +1060,22 @@ def verify_sidecar_shards(output_dir: str | Path) -> Dict[str, Any]:
                     f"{entry['doc_offsets_file']}: byte length {actual_off_bytes} != expected {exp_off_bytes} (num_docs={exp_docs})"
                 )
 
+            if len(errors) != errors_before_pair:
+                continue
+
             actual_tok_sha = sha256_file(tok_p)
-            if actual_tok_sha != entry["sha256"]:
+            if actual_tok_sha != entry.get("sha256"):
                 errors.append(
-                    f"{entry['file']}: SHA-256 mismatch ({actual_tok_sha} != {entry['sha256']})"
+                    f"{entry['file']}: SHA-256 mismatch ({actual_tok_sha} != {entry.get('sha256')})"
                 )
             actual_off_sha = sha256_file(off_p)
-            if actual_off_sha != entry["doc_offsets_sha256"]:
+            if actual_off_sha != entry.get("doc_offsets_sha256"):
                 errors.append(
-                    f"{entry['doc_offsets_file']}: SHA-256 mismatch ({actual_off_sha} != {entry['doc_offsets_sha256']})"
+                    f"{entry['doc_offsets_file']}: SHA-256 mismatch ({actual_off_sha} != {entry.get('doc_offsets_sha256')})"
                 )
+
+            if len(errors) != errors_before_pair:
+                continue
 
             # Validate offsets monotonicity & BOS/EOS boundaries
             offs = np.fromfile(off_p, dtype="<u8")
@@ -1078,6 +1088,9 @@ def verify_sidecar_shards(output_dir: str | Path) -> Dict[str, Any]:
                 )
                 continue
             if exp_docs > 0:
+                if np.any(offs > exp_toks):
+                    errors.append(f"{entry['doc_offsets_file']}: offset outside token shard")
+                    continue
                 diffs = np.diff(offs.astype(np.int64))
                 if int(diffs.min()) < 2:
                     errors.append(
