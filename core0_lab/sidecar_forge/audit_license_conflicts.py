@@ -3,6 +3,11 @@
 Run on the full, unshuffled staging stream, including rejected source rows:
     python -m core0_lab.sidecar_forge.audit_license_conflicts < staged.jsonl
 
+For a signed-off staging snapshot, supply --expect-rows N and
+--expect-sha256 HEX from the upstream staging receipt. These optional checks
+cover the full projected JSONL stream, including line endings, before any
+normalization. A valid prefix can otherwise hide a conflicting last row.
+
 Project each source to {"text": ..., "license": ...} first. Keep the original
 attribution ledger. A label may be a string or an unordered list of labels.
 Map verified aliases upstream. This check compares declarations literally and
@@ -13,8 +18,10 @@ Only aggregate counts go to stdout. Use a private TMPDIR with disk space
 proportional to the number of unique documents.
 """
 
+import argparse
 import hashlib
 import json
+import re
 import sqlite3
 import sys
 import tempfile
@@ -91,9 +98,38 @@ def audit(lines):
                     held_documents=held, held_rows=affected)
 
 
-def main(lines):
+def _checked_stream(lines, expected_rows, expected_sha256):
+    """Raise at EOF inside the database load, before any report is issued."""
+    digest = None
+    if expected_sha256 is not None:
+        if not re.fullmatch(r"[a-fA-F0-9]{64}", expected_sha256):
+            raise ValueError("invalid SHA-256")
+        digest = hashlib.sha256()
+    if expected_rows is not None and expected_rows <= 0:
+        raise ValueError("invalid expected row count")
+    count = 0
+    for line in lines:
+        count += 1
+        if expected_rows is not None and count > expected_rows:
+            raise ValueError("unexpected extra input")
+        if digest is not None:
+            if not isinstance(line, bytes):
+                raise ValueError("byte verification requires binary input")
+            digest.update(line)
+        yield line
+    if expected_rows is not None and count != expected_rows:
+        raise ValueError("truncated input")
+    if digest is not None and digest.hexdigest() != expected_sha256.lower():
+        raise ValueError("input digest mismatch")
+
+
+def main(lines, argv=()):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--expect-rows", type=int, help="total projected JSONL rows")
+    parser.add_argument("--expect-sha256", help="SHA-256 of exact projected stdin bytes")
+    args = parser.parse_args(argv)
     try:
-        counts = audit(lines)
+        counts = audit(_checked_stream(lines, args.expect_rows, args.expect_sha256))
     except (ValueError, RecursionError, OSError, sqlite3.Error):
         print("Audit incomplete. Check the input and temporary storage.", file=sys.stderr)
         return 2
@@ -102,4 +138,4 @@ def main(lines):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.stdin.buffer))
+    sys.exit(main(sys.stdin.buffer, sys.argv[1:]))

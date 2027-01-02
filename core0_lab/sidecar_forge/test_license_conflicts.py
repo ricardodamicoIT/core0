@@ -1,5 +1,6 @@
 """Run with python -m unittest core0_lab.sidecar_forge.test_license_conflicts."""
 
+import hashlib
 import io
 import itertools
 import json
@@ -52,6 +53,39 @@ class LicenseConflictTests(unittest.TestCase):
             self.assertNotIn("private", err.getvalue())
         with self.assertRaises(ValueError):
             audit([])
+
+    def test_snapshot_checks_withhold_valid_prefix_and_substitutions(self):
+        first = (record("MIT", "private") + "\n").encode()
+        second = (record("ISC", "private") + "\n").encode()
+        stream = first + second
+        pin = hashlib.sha256(stream).hexdigest()
+        for raw, args in (
+            (first, ["--expect-rows", "2"]),
+            (stream, ["--expect-rows", "1"]),
+            (stream, ["--expect-rows", "0"]),
+            (first + first, ["--expect-sha256", pin]),
+            (second + first, ["--expect-sha256", pin]),
+            (stream.rstrip(), ["--expect-sha256", pin]),
+            (stream, ["--expect-sha256", "a" * 63]),
+            (stream, ["--expect-rows", "2", "--expect-sha256", "0" * 64]),
+        ):
+            out, err = io.StringIO(), io.StringIO()
+            with self.subTest(args=args), redirect_stdout(out), redirect_stderr(err):
+                self.assertEqual(main(io.BytesIO(raw), args), 2)
+                self.assertEqual(out.getvalue(), "")
+                self.assertNotIn("private", err.getvalue())
+
+    def test_snapshot_checks_count_rows_before_deduplication(self):
+        for label, status in (("MIT", 0), ("ISC", 1)):
+            raw = (record("MIT") + "\r\n" + record(label)).encode()
+            pin = hashlib.sha256(raw).hexdigest().upper()
+            args = ["--expect-rows", "2", "--expect-sha256", pin]
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(main(io.BytesIO(raw), args), status)
+            counts = json.loads(out.getvalue())
+            self.assertEqual(counts["rows"], 2)
+            self.assertEqual(counts["unique_documents"], 1)
+            self.assertNotIn(pin.lower(), out.getvalue().lower())
 
     def test_exit_status_and_aggregate_only_output(self):
         for label, status in (("MIT", 0), ("ISC", 1), (None, 1)):
