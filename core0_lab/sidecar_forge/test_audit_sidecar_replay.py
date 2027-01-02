@@ -5,9 +5,9 @@ import json
 import unittest
 
 if __package__:
-    from .audit_sidecar_replay import audit
+    from .audit_sidecar_replay import PilotPlan, audit
 else:
-    from audit_sidecar_replay import audit
+    from audit_sidecar_replay import PilotPlan, audit
 
 
 GEOMETRY = dict(world_size=2, micro_batch_size=1, seq_len=64, grad_accum_steps=8)
@@ -86,6 +86,71 @@ class ReplayAuditTests(unittest.TestCase):
                          ("seq_len", True), ("neg_anchor_ratio", 1.01)):
             with self.assertRaises(ValueError):
                 audit(lines(metric(1, 3, 3)), **{**PLAN, key: val})
+
+
+def pilot_metric(step, lr):
+    flags = [(i * 37) % 100 < 25 for i in range(step * 8)]
+    return dict(metric(step, sum(flags[-8:]), sum(flags)), lr=lr,
+                dom_loss=1.5, neg_kl=0.002, qat_active=False)
+
+
+class PilotPlanTests(unittest.TestCase):
+    plan = PilotPlan(15259, 3e-4, 50, 0.1, stop_at_step=1000)
+
+    def test_pause_is_not_cosine_horizon(self):
+        row = pilot_metric(1000, 0.0002974090721002314)
+        result = audit(lines(row), **PLAN, pilot=self.plan)
+        self.assertTrue(result["post_warmup_observed"])
+        self.assertFalse(result["pause_checked"])
+        with self.assertRaisesRegex(ValueError, "lr at step 1000"):
+            audit(lines(dict(row, lr=3e-5)), **PLAN, pilot=self.plan)
+
+    def test_warmup_boundary_and_resumed_step(self):
+        rows = [pilot_metric(49, 0.000294), pilot_metric(50, 0.0003)]
+        result = audit(lines(*rows), **PLAN, pilot=self.plan)
+        self.assertFalse(result["post_warmup_observed"])
+        audit(lines(*rows, pilot_metric(51, 0.00029999999711993557)),
+              **PLAN, pilot=self.plan)
+        with self.assertRaisesRegex(ValueError, "lr at step 51"):
+            audit(lines(pilot_metric(51, 0.0003)), **PLAN, pilot=self.plan)
+
+    def test_limit_and_no_warmup(self):
+        plan = PilotPlan(2, 1.0, 0, 0.1)
+        audit(lines(pilot_metric(1, 0.55), pilot_metric(2, 0.1)), **PLAN, pilot=plan)
+        for step, contract in [(3, plan), (1001, self.plan)]:
+            with self.assertRaisesRegex(ValueError, "exceeds"):
+                audit(lines(pilot_metric(step, 0.1)), **PLAN, pilot=contract)
+
+    def test_pause_needs_matching_metadata_and_final_step(self):
+        plan = PilotPlan(4, 1.0, 2, 0.1, stop_at_step=2, require_paused=True)
+        rows = [pilot_metric(1, 0.5), pilot_metric(2, 1.0)]
+        ck = dict(metadata(), qat_active=False)
+        result = audit(lines(*rows), **PLAN, checkpoint=ck, pilot=plan)
+        self.assertTrue(result["pause_checked"])
+        early = dict(ck, global_step=1, total_tokens=1024, telemetry=rows[0])
+        for trace, checkpoint in [(rows, None), (rows, early), (rows[:1], early),
+                                  (rows, dict(ck, qat_active=True)), (rows, metadata())]:
+            with self.assertRaises(ValueError):
+                audit(lines(*trace), **PLAN, checkpoint=checkpoint, pilot=plan)
+
+    def test_nonfinite_losses_missing_or_ambiguous_qat(self):
+        good = pilot_metric(1, 6e-6)
+        for key in ("dom_loss", "neg_kl", "lr", "qat_active"):
+            for value in (None, True, float("nan"), float("inf"), "0"):
+                with self.assertRaises(ValueError):
+                    audit(lines(dict(good, **{key: value})), **PLAN, pilot=self.plan)
+            bad = good.copy()
+            del bad[key]
+            with self.assertRaises(ValueError):
+                audit(lines(bad), **PLAN, pilot=self.plan)
+        with self.assertRaises(ValueError):
+            audit(lines(dict(good, qat_active=0)), **PLAN, pilot=self.plan)
+
+    def test_plan_validation(self):
+        for args in [(0, 1, 0, 0), (1, float("inf"), 0, 0), (2, 1, -1, 0),
+                     (2, 1, 0, 1.1), (2, 1, 0, 0, 3), (2, 1, 0, 0, 0, True)]:
+            with self.assertRaises(ValueError):
+                PilotPlan(*args)
 
 
 if __name__ == "__main__":
