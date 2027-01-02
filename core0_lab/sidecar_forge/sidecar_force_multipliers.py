@@ -1070,6 +1070,18 @@ def estimate_sidecar_vram_budget(
 # ---------------------------------------------------------------------------
 
 
+def _mean_per_scored_token(batch_means: Sequence[float], counts: Sequence[int]) -> float:
+    """Combine KL or NLL batch means using the same denominator as the losses."""
+    if not counts or len(batch_means) != len(counts) or any(n <= 0 for n in counts):
+        raise ValueError("Expected a positive scored-token count for each batch")
+    if not all(math.isfinite(value) for value in batch_means):
+        raise ValueError("Non-finite batch drift")
+    # Preserve exact threshold equality when all batches have the same mean.
+    if all(value == batch_means[0] for value in batch_means):
+        return batch_means[0]
+    return math.fsum(value * n for value, n in zip(batch_means, counts)) / sum(counts)
+
+
 def _pair_suite_passes(
     solo_a_kl: float,
     solo_b_kl: float,
@@ -1183,11 +1195,13 @@ def evaluate_sidecar_pair_worst_suite_drift(
     try:
         for s_name, batches in off_domain_suites.items():
             kl_a_list, kl_b_list, kl_p_list, dnll_p_list, sat_list = [], [], [], [], []
+            scored_counts: List[int] = []
             for x_cpu, y_cpu in batches:
                 x = x_cpu.to(device=device, dtype=torch.int64)
                 y = y_cpu.to(device=device, dtype=torch.int64)
                 valid = y != -100
-                if not valid.any().item():
+                scored = int(valid.sum().item())
+                if not scored:
                     continue
                 u0 = forward_frozen_trunk_with_sidecar(trunk, x, tier1_engram=tier1_engram, sidecar=None, num_loops=num_loops)["u_out"]
                 ua = forward_frozen_trunk_with_sidecar(trunk, x, tier1_engram=tier1_engram, sidecar=sidecar_a, num_loops=num_loops)["u_out"]
@@ -1200,6 +1214,7 @@ def evaluate_sidecar_pair_worst_suite_drift(
                 nll_0 = float(chunked_factorized_ce_loss(u0, trunk.embed_tokens.weight, y, chunk_size=chunk_ce_size).item())
                 nll_p = float(chunked_factorized_ce_loss(up, trunk.embed_tokens.weight, y, chunk_size=chunk_ce_size).item())
 
+                scored_counts.append(scored)
                 kl_a_list.append(kl_a)
                 kl_b_list.append(kl_b)
                 kl_p_list.append(kl_p)
@@ -1208,10 +1223,11 @@ def evaluate_sidecar_pair_worst_suite_drift(
 
             if not kl_a_list:
                 raise ValueError(f"Off-domain suite {s_name!r} has no scored tokens")
-            ma = float(np.mean(kl_a_list))
-            mb = float(np.mean(kl_b_list))
-            mp = float(np.mean(kl_p_list))
-            mdp = float(np.mean(dnll_p_list))
+            ma = _mean_per_scored_token(kl_a_list, scored_counts)
+            mb = _mean_per_scored_token(kl_b_list, scored_counts)
+            mp = _mean_per_scored_token(kl_p_list, scored_counts)
+            mdp = _mean_per_scored_token(dnll_p_list, scored_counts)
+            # Keep the independent peak batch saturation veto.
             msat = float(np.max(sat_list))
 
             # Validate every suite, even after a previous suite failed the gate.
