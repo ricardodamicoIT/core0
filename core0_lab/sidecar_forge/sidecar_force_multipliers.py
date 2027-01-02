@@ -1070,6 +1070,30 @@ def estimate_sidecar_vram_budget(
 # ---------------------------------------------------------------------------
 
 
+def _pair_suite_passes(
+    solo_a_kl: float,
+    solo_b_kl: float,
+    pair_kl: float,
+    pair_nll_drift: float,
+    clamp_sat_frac: float,
+    *,
+    max_worst_drift_nats: float,
+    max_clamp_sat_frac: float,
+) -> bool:
+    """Apply the strict KL and saturation limits to unrounded suite metrics."""
+    metrics = (solo_a_kl, solo_b_kl, pair_kl, pair_nll_drift, clamp_sat_frac)
+    if not all(math.isfinite(value) for value in metrics):
+        raise ValueError("Non-finite pair evaluation metric")
+    if not math.isfinite(max_worst_drift_nats) or max_worst_drift_nats <= 0:
+        raise ValueError("Expected a finite positive KL limit")
+    if not 0 < max_clamp_sat_frac <= 1 or not 0 <= clamp_sat_frac <= 1:
+        raise ValueError("Invalid saturation limit or measurement")
+    return (
+        max(solo_a_kl, solo_b_kl, pair_kl) < max_worst_drift_nats
+        and clamp_sat_frac < max_clamp_sat_frac
+    )
+
+
 @torch.no_grad()
 def evaluate_sidecar_pair_worst_suite_drift(
     trunk: Core0LoopedTrunk,
@@ -1085,6 +1109,8 @@ def evaluate_sidecar_pair_worst_suite_drift(
     device: torch.device = torch.device("cpu"),
 ) -> Dict[str, Any]:
     """Evaluate solo AND 2-sidecar composed worst-suite full-vocab KL & NLL drift + BusRMSClamp saturation."""
+    if not off_domain_suites:
+        raise ValueError("Expected at least one off-domain suite")
     prev_t = trunk.training
     prev_a = sidecar_a.training
     prev_b = sidecar_b.training
@@ -1152,6 +1178,7 @@ def evaluate_sidecar_pair_worst_suite_drift(
     worst_pair_kl = 0.0
     worst_pair_nll_drift = 0.0
     max_sat = 0.0
+    passed = True
 
     try:
         for s_name, batches in off_domain_suites.items():
@@ -1160,6 +1187,8 @@ def evaluate_sidecar_pair_worst_suite_drift(
                 x = x_cpu.to(device=device, dtype=torch.int64)
                 y = y_cpu.to(device=device, dtype=torch.int64)
                 valid = y != -100
+                if not valid.any().item():
+                    continue
                 u0 = forward_frozen_trunk_with_sidecar(trunk, x, tier1_engram=tier1_engram, sidecar=None, num_loops=num_loops)["u_out"]
                 ua = forward_frozen_trunk_with_sidecar(trunk, x, tier1_engram=tier1_engram, sidecar=sidecar_a, num_loops=num_loops)["u_out"]
                 ub = forward_frozen_trunk_with_sidecar(trunk, x, tier1_engram=tier1_engram, sidecar=sidecar_b, num_loops=num_loops)["u_out"]
@@ -1177,12 +1206,21 @@ def evaluate_sidecar_pair_worst_suite_drift(
                 dnll_p_list.append(nll_p - nll_0)
                 sat_list.append(sat_f)
 
-            ma = float(np.mean(kl_a_list)) if kl_a_list else 0.0
-            mb = float(np.mean(kl_b_list)) if kl_b_list else 0.0
-            mp = float(np.mean(kl_p_list)) if kl_p_list else 0.0
-            mdp = float(np.mean(dnll_p_list)) if dnll_p_list else 0.0
-            msat = float(np.max(sat_list)) if sat_list else 0.0
+            if not kl_a_list:
+                raise ValueError(f"Off-domain suite {s_name!r} has no scored tokens")
+            ma = float(np.mean(kl_a_list))
+            mb = float(np.mean(kl_b_list))
+            mp = float(np.mean(kl_p_list))
+            mdp = float(np.mean(dnll_p_list))
+            msat = float(np.max(sat_list))
 
+            # Validate every suite, even after a previous suite failed the gate.
+            suite_passed = _pair_suite_passes(
+                ma, mb, mp, mdp, msat,
+                max_worst_drift_nats=max_worst_drift_nats,
+                max_clamp_sat_frac=max_clamp_sat_frac,
+            )
+            passed = passed and suite_passed
             suite_metrics[s_name] = {
                 "solo_a_kl_nats": round(ma, 6),
                 "solo_b_kl_nats": round(mb, 6),
@@ -1200,12 +1238,6 @@ def evaluate_sidecar_pair_worst_suite_drift(
         sidecar_a.train(prev_a)
         sidecar_b.train(prev_b)
 
-    passed = (
-        worst_solo_a_kl <= max_worst_drift_nats
-        and worst_solo_b_kl <= max_worst_drift_nats
-        and worst_pair_kl <= max_worst_drift_nats
-        and max_sat <= max_clamp_sat_frac
-    )
     return {
         "suites": suite_metrics,
         "worst_solo_a_kl_nats": round(worst_solo_a_kl, 6),
