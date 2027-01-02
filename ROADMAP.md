@@ -18,7 +18,7 @@
 
   | Hardware Tier | `Core 0` + Engram | Active Sidecars | `Reasoning Core` | `Perception Core` + Gen Packs | Resident Footprint |
   | :--- | :--- | :--- | :--- | :--- | :--- |
-  | **1. Mobile / Phone** *(4–6 GB RAM budget)* | `Core 0` (`280 MB`) + Mobile Engram (`150–400 MB`) | 1–2× `228M` hot-swapped | *Off* (uses `Core 0` adaptive loops) | `Perception Nano/Lite` + on-demand `Gen-Speech` / `Gen-Image-Nano` | **`~1.0–1.8 GB`** |
+  | **1. Mobile / Phone** *(4–6 GB RAM budget)* | `Core 0` (`280 MB`) + `S3-1B` `mmap` (`~150–200 MiB` hot RAM) or `S3-Mobile` (`~180–250 MiB`) | 1–2× `228M` hot-swapped | **Optional:** *Off* OR `Reasoning Nano` (`~350–450M` Q4, `~270 MB`) / `Reasoning S` (`~1.5B` MoE Q4) | Optional: `Perception Nano/Lite` + on-demand `Gen-Speech` / `Gen-Image-Nano` | **`~0.9–1.6 GB`** (Basic) / **`~1.8–2.9 GB`** (Enhanced) |
   | **2. Laptop CPU-Only** *(16 GB RAM, no GPU)* | `Core 0` (`280 MB`) + full `S3-1B` Engram (`770 MB`) | `1.5B` MoE (`~300M` active → `~450 MB` read/tok) | `Reasoning S` (wakes on hard turns) | `Perception Lite` + `Gen-Speech` | **`~2.5–4.0 GB` RAM** *(usable reading speed on DDR5/LPDDR5X)* |
   | **3. Laptop GPU** *(6–8 GB VRAM + 16–32 GB RAM)* | `Core 0` VRAM, Engram RAM | 1–2× `1.5B` MoE | `Reasoning S / M` (`3–4B` MoE) | `Perception Lite` + `GUI-Control` + on-demand `Gen-Image` | **`~4.5–6.5 GB` VRAM** |
   | **4. Mid-Grade Desktop GPU** *(12–16 GB VRAM)* | `Core 0` VRAM, Engram RAM | Stacked `1.5B` MoE (`Coding + STEM + Prose`) | `Reasoning M / L` (`~8B` MoE) | `Perception Pro` + `GUI-Control` + on-demand `Gen-Image` / `Gen-3D` | **`~9–13 GB` VRAM** |

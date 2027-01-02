@@ -15,18 +15,20 @@ Instead of monolithic 30B–70B+ models that bloat VRAM and force a full retrain
 |---|---|---|---|
 | **Tier 0** | **`Core 0`** (`~475M`, `~275 MB` Q4) | **OS Kernel, Bus Router, Tool Runner (`<c>`/`<kb>`/`<sym>`), & Fast `R=1` Self-Drafter.** Paired with `S3-1B` Tier-1 INT4 Engram (`769 MiB` RAM, `0 B` VRAM). | Always resident. Defines permanent **`Core0 Bus ABI v1`** (`core0_64k` tokenizer + `H = 2,304` canonical tap contract). |
 | **Domain Packs** | **Core 0 Sidecars** (`228M` / `1.5B` MoE) | Hot-swappable domain specialists (`Coding`, `STEM`, `Prose EN/DE/FR/ES/PT-BR`, `Blender/CAD`, etc.) + `0 B` VRAM Domain Engrams. | 100% plug-and-play on frozen `Core 0`. Upgrade `v1 → v2` or `228M → 1.5B` without touching `Core 0` or other packs. |
-| **Tier 1** | **`Reasoning Core`** (`S / M / L / XL`, formerly `Core 1`) | **Pure Deep Reasoning, Math, Architecture & Long-Horizon Planning.** Zero pixel/audio/video weights diluting its intelligence. | Scales `S → M → L → XL` (depth growth / sparse MoE upcycling). `S (≤2B)` attaches via additive co-socket; `M/L/XL (4B–32B)` attaches via **Pre-Softmax Logit Fusion** over shared `core0_64k` so big reasoners are never bottlenecked by `Core 0`'s 2-layer Coda. |
+| **Tier 1** | **`Reasoning Core`** (`Nano / S / M / L / XL`, formerly `Core 1`) | **Pure Deep Reasoning, Math, Architecture & Long-Horizon Planning.** Zero pixel/audio/video weights diluting its intelligence. | Scales `Nano → S → M → L → XL` (depth growth / sparse MoE upcycling). `Nano (~350–450M) / S (≤2B)` attaches via additive co-socket; `M/L/XL (4B–32B)` attaches via **Pre-Softmax Logit Fusion** over shared `core0_64k` so big reasoners are never bottlenecked by `Core 0`'s 2-layer Coda. |
 | **Tier 2** | **`Perception Core`** (`Lite / Pro / Ultra`, formerly `Core 2`) | **Unified Sensory & World-Model Backbone + `<g>` C++ Coprocessor:** Vision, Video, Audio-In, 3D-Spatial Understanding, and **Computer Control (GUI screen perception)** unified together and paired with **`<g>`** (`~5–15 MB` deterministic C++ geometry/kinematics/physics/typography coprocessor). | Peer on `Core0 Bus ABI v1` (Layer-2 `<lat_slot>` carriers + typed **FP32 `SpatialFeatureBuffer`** sideband for lossless sub-pixel GUI/3D coordinates). Locks **`Perception Bus ABI v1`** for its own compact, swappable specialist/generation sidecars: **`GUI-Control`** (`~100–250M`, ~50ms), **`Gen-Speech`** (`~200–500M`), **`Gen-Audio`** (`~300–800M`), **`Gen-Image`** (`~0.6B–1.3B` unified `RDM-Lite` generation + editing), **`Gen-3D`** (`~1.2B` `.glb` meshes + Blender `bpy` feedback loop), and **`Gen-Video`** (`~1.3B–2B`, unloaded = `0 MB` VRAM). |
 
 ### 5-Tier Hardware Ladder (All Sharing One `Bus ABI v1` & Identical Sidecars)
 
 | Hardware Tier | `Core 0` + Engram | Active Sidecars | `Reasoning Core` | `Perception Core` + Gen Packs | Resident Footprint |
 |---|---|---|---|---|---|
-| **1. Mobile / Phone** *(4–6 GB RAM budget)* | `Core 0` (`280 MB`) + Mobile Engram (`150–400 MB`) | 1–2× `228M` hot-swapped | *Off* (uses `Core 0` adaptive loops) | `Perception Nano/Lite` + on-demand `Gen-Speech` / `Gen-Image-Nano` | **`~1.0–1.8 GB`** |
+| **1. Mobile / Phone** *(4–6 GB RAM budget)* | `Core 0` (`280 MB`) + `S3-1B` `mmap` (`~150–200 MiB` hot RAM) or `S3-Mobile` (`~180–250 MiB`, §3.1) | 1–2× `228M` hot-swapped | **Optional:** *Off* OR **`Reasoning Nano`** (`~350–450M` Q4, `~270 MB`) / **`Reasoning S`** (`~1.5B` MoE Q4) | Optional: `Perception Nano/Lite` + on-demand `Gen-Speech` / `Gen-Image-Nano` | **`~0.9–1.6 GB`** (Basic) / **`~1.8–2.9 GB`** (Enhanced) |
 | **2. Laptop CPU-Only** *(16 GB RAM, no GPU)* | `Core 0` (`280 MB`) + `S3-1B` Engram (`770 MB`) | `1.5B` MoE (`~300M` active → `~450 MB` read/tok!) | `Reasoning S` (wakes on hard turns) | `Perception Lite` + `Gen-Speech` | **`~2.5–4.0 GB` RAM** *(usable reading speed on DDR5/LPDDR5X!)* |
 | **3. Laptop GPU** *(6–8 GB VRAM)* | `Core 0` VRAM, Engram RAM | 1–2× `1.5B` MoE | `Reasoning S / M` (`3–4B` MoE) | `Perception Lite` + `GUI-Control` + on-demand `Gen-Image` | **`~4.5–6.5 GB` VRAM** |
 | **4. Mid-Grade GPU** *(12–16 GB VRAM)* | `Core 0` VRAM, Engram RAM | Stacked `1.5B` MoE (`Coding + STEM + Prose`) | `Reasoning M / L` (`8B` MoE) | `Perception Pro` + `GUI-Control` + on-demand `Gen-Image` / `Gen-3D` | **`~9–13 GB` VRAM** |
 | **5. Full GPU / Multi-GPU** *(24–32 GB+ VRAM)* | `Core 0` (`R=1..16`) + full Engrams + `<kb>` | Full `1.5B–4B` specialist suite | `Reasoning L / XL` (`16–32B` MoE) | `Perception Pro / Ultra` + resident `GUI-Control`, `Gen-Image`, `Gen-3D`, `Gen-Video` | **`~18–30+ GB` VRAM** |
+
+> **Modular Mobile / Edge Configurations:** On Tier 1 (`Mobile / Phone`), all 4 combinations (`Core 0` alone, `Core 0 + Reasoning`, `Core 0 + Perception`, or all 3 Cores together) attach over the same `Core0 Bus ABI v1` and fit cleanly in **`~0.9–1.6 GB`** (Basic) to **`~1.8–2.9 GB`** (Enhanced) without hampering desktop **`Reasoning M / L / XL` (`4B–32B` Pre-Softmax Logit Fusion)**.
 
 ---
 
@@ -79,6 +81,14 @@ These five changes are small to implement now, cost almost nothing in compute, a
      - Train **all sidecar QAT against the clean BF16 trunk**; heal `Core 0`'s own `INT4` error **once at the source** via a `< 1.5 MiB` **`Core0-INT4-SelfHeal` micro-LoRA** loaded only when `Core 0` runs in `INT4`.
      - Freeze symmetric restricted `[-7, +7]`, `g = 64`, `FP16` scales + a deterministic PRNG channel permutation **`Π_ABI`** before `64`-pt block-Hadamard (works across Apple Metal, AMD ROCm, and NVIDIA CUDA) + **FP32 master weights during the QAT tail** + `±1e-3` MoE router jitter margin.
 
+### 3.1 Tiered Mobile / Edge Storage Support (`S3-Mobile` Strict-Subset Pruning & `5–10%` Sidecar Tier-1 Dropout)
+
+- **Full `S3-1B` via Read-Only `mmap()` (Default on NVMe/UFS Mobile Flash):** On NVMe/UFS mobile flash storage, read-only `mmap()` of the full `769 MiB` `S3-1B` Tier-1 Engram keeps only **`~150–200 MiB`** hot in resident RAM through natural OS page-cache locality while preserving **100% desktop parity** (`0` accuracy delta, identical binary table).
+- **`S3-Mobile` Strict-Subset Pruning (`< 1 GB` Storage-Constrained Edge Deployments):** For ultra-compact `< 1 GB` storage-constrained edge deployments, **`S3-Mobile`** (`~180–250 MiB` download) is a **strict frequency-pruned subset of `S3-1B`**:
+  - Preserves **identical hash seeds, canonical LUT, and exact row values** for the hottest **`25–35%` rows**, covering **`~80–90%` of runtime lookups**.
+  - Pruned cold rows return a clean **`0` miss** — requiring **zero re-hashing**, maintaining full `Bus ABI v1` compatibility, and remaining cleanly **delta-upgradable** to full `S3-1B`.
+- **Locked Sidecar & `Reasoning Nano / S` Training Invariant (`5–10%` Tier-1 Engram Dropout):** While `Core 0` base trunk pretraining stays at `0%` Tier-1 knockout to preserve full `S3-1B` floor capacity, **enable `5–10%` Tier-1 Engram dropout during Sidecar and `Reasoning Nano / S` training** (randomly masking Tier-1 lookups to `0` on `5–10%` of tokens) so identical desktop-trained Sidecars and compact Reasoning Cores degrade gracefully with **zero OOD shock** when mounted on `S3-Mobile`.
+
 ---
 
 ## 4. `Perception Core` Contract Hardening, `<g>` C++ Coprocessor & Unified `RDM-Lite` Generation/Editing
@@ -109,6 +119,8 @@ Bare 2D/3D coordinate arrays silently break across multi-camera views, window re
 | `uncertainty` | Calibrated per-feature / per-pose uncertainty (covariance, pixel/metric std-dev, or confidence interval) signaling `Core 0` / `Reasoning Core` when to issue `<zoom>` or re-observe rather than hallucinating precision. |
 | `validity_interval` | Explicit `[t_start_ns, t_end_ns]` (or TTL horizon) during which the spatial observation remains valid before requiring refresh — directly preventing stale-pose and stale-UI action errors. |
 | `provenance` | Structured lineage identifying the capture source, producing `Perception Core` + internal perceptual-memory version, applied coordinate transforms, and whether the state is directly observed vs. propagated through occlusion. |
+
+- **Direct Sideband Bypass (Zero 1D-RoPE Bottleneck):** `Perception Core`'s FP32 `SpatialFeatureBuffer` connects **both** to `Core 0`'s `<c>` / `<g>` tools **AND directly to `Reasoning Core` / `GUI-Control`** — bypassing `Core 0`'s 1D-RoPE text stream so 2D/3D geometry, poses, and sub-pixel UI coordinates are never bottlenecked by `Core 0`.
 
 ### 4.3 Ricardo & Greppy's Adversarial 3D Closed-Loop Verification Benchmark
 
