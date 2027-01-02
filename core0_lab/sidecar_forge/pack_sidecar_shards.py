@@ -134,10 +134,14 @@ PERMISSIVE_STEM_PROSE_EXTRA_LICENSES = frozenset(
 
 PERMISSIVE_STEM_PROSE_LICENSES = PERMISSIVE_CODE_LICENSES | PERMISSIVE_STEM_PROSE_EXTRA_LICENSES
 
-SAFE_CC_URL_SUBSTRINGS = (
-    "creativecommons.org/licenses/by/",
-    "creativecommons.org/licenses/by-sa/",
-    "creativecommons.org/publicdomain/",
+# Match a complete license URL. An arbitrary page can quote a valid URL
+# in its query or path, and a CC host alone does not identify a license.
+# Keep versions aligned with the SPDX entries above.
+SAFE_CC_URL = re.compile(
+    r"https?://(?:www\.)?creativecommons\.org/"
+    r"(?:licenses/by(?:-sa)?/[34]\.0|publicdomain/(?:zero|mark)/1\.0)"
+    r"(?:/(?:deed|legalcode)(?:\.[a-z]{2,3}(?:[-_][a-z0-9]+)*)?)?/?",
+    re.ASCII | re.IGNORECASE,
 )
 
 DISALLOWED_LICENSE_SUBSTRINGS = (
@@ -201,7 +205,7 @@ def _is_single_spdx_allowed(lic: str, domain_kind: str) -> bool:
     # coding-mixed / stem / prose
     if low in PERMISSIVE_STEM_PROSE_LICENSES:
         return True
-    if any(url_pat in low for url_pat in SAFE_CC_URL_SUBSTRINGS):
+    if SAFE_CC_URL.fullmatch(lic.strip()):
         return True
     return False
 
