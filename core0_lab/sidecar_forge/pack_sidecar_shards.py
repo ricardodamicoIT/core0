@@ -964,7 +964,8 @@ def _check_split_inventory(root: Path, split: str, entries: List[Dict[str, Any]]
     if not entries and not directory.exists():
         return
     expected: Set[str] = set()
-    for entry in entries:
+    token_paths: List[Path] = []
+    for index, entry in enumerate(entries):
         for key in ("file", "doc_offsets_file"):
             rel = entry.get(key) if isinstance(entry, dict) else None
             if not isinstance(rel, str) or not rel:
@@ -978,6 +979,21 @@ def _check_split_inventory(root: Path, split: str, entries: List[Dict[str, Any]]
             elif not name.endswith(".doc_offsets.u64"):
                 raise ValueError(f"Invalid offsets filename: {rel!r}")
             expected.add(name)
+
+        token = Path(entry["file"])
+        token_paths.append(token)
+        # Equal-length documents can give different shards identical offsets.
+        # Their hashes alone cannot identify which sidecar belongs to a shard.
+        if str(token.with_suffix(".doc_offsets.u64")) != entry["doc_offsets_file"]:
+            raise ValueError(f"Offsets do not belong to {token}")
+        if "shard_index" in entry:
+            declared = entry["shard_index"]
+            if type(declared) is not int or declared != index:
+                raise ValueError(f"Invalid shard_index for {token}: expected {index}, got {declared!r}")
+
+    # Use the reader's Path ordering even when the declared indices agree.
+    if token_paths != sorted(token_paths):
+        raise ValueError(f"{split} manifest order differs from SidecarTokenStream order")
 
     # SidecarTokenStream recursively discovers token files, including stale
     # shards from earlier packs. Reject subdirectories and links without

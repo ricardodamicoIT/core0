@@ -47,6 +47,51 @@ class ShardInventoryTest(unittest.TestCase):
         receipt = self.verify()
         self.assertTrue(receipt["verified"], receipt)
 
+    def two_shards(self, split):
+        writer = pack.AtomicShardWriter(
+            out_root=self.root, subdir=split,
+            prefix="shard" if split == "train" else "val", shard_tokens=4,
+        )
+        for token in (11, 22):
+            writer.add_doc_tokens([pack.TOK_BOS, token, 34, pack.TOK_EOS])
+        entries = writer.finalize()
+        self.assertEqual(len(entries), 2)
+        self.manifest[split + "_shards"] = entries
+        self.manifest["counts"][split + "_tokens"] = 8
+        self.manifest["counts"][split + "_docs"] = 2
+        self.manifest["spdx_licenses_seen"]["MIT"] += 1
+        return entries
+
+    def test_ordered_pairs_with_legacy_bin_and_no_index(self):
+        entries = self.two_shards("train")
+        for entry in entries:
+            path = self.root / entry["file"]
+            renamed = path.rename(path.with_suffix(".bin"))
+            entry["file"] = str(renamed.relative_to(self.root))
+            entry.pop("shard_index")
+        receipt = self.verify()
+        self.assertTrue(receipt["verified"], receipt)
+
+    def test_reversed_manifest_even_when_renumbered(self):
+        entries = self.two_shards("train")
+        entries.reverse()
+        for idx, entry in enumerate(entries):
+            entry["shard_index"] = idx
+        self.assert_rejected()
+
+    def test_equal_offsets_do_not_allow_crossed_pairs(self):
+        first, second = self.two_shards("val")
+        self.assertEqual(first["doc_offsets_sha256"], second["doc_offsets_sha256"])
+        key = "doc_offsets_file"
+        first[key], second[key] = second[key], first[key]
+        self.assert_rejected()
+
+    def test_invalid_declared_index(self):
+        for value in (False, 0.0, "0", None, -1, 1):
+            with self.subTest(value=value):
+                self.manifest["train_shards"][0]["shard_index"] = value
+                self.assert_rejected()
+
     def test_unlisted_files(self):
         for rel in ("train/z.bin", "train/stale.u16", "val/unused.u16", "train/tokens.tmp"):
             with self.subTest(rel=rel):
