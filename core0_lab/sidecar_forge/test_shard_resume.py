@@ -81,6 +81,47 @@ class ShardResumeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             stream.load_state_dict(state)
 
+    def test_matching_hashes_cannot_restore_a_stale_window_map(self):
+        original = self.stream()
+        original.next_batch(1)
+        state = original.state_dict()
+        expected = original.next_batch(1)["token_ids"].tolist()
+        # Build another reader while a.u16 contains one window instead of two.
+        data = self.first.read_bytes()
+        short = self.root / "short.tmp"
+        short.write_bytes(data[:10])
+        short.replace(self.first)
+        stale = self.stream()
+        self.first.write_bytes(data)
+        # The files now match the checkpoint exactly. The cached map would
+        # silently route the next window to b.bin instead of a.u16.
+        with self.assertRaisesRegex(ValueError, "size changed"):
+            stale.load_state_dict(state)
+        self.assertEqual(stale.global_window_cursor, 0)
+        fresh = self.stream()
+        fresh.load_state_dict(state)
+        self.assertEqual(fresh.next_batch(1)["token_ids"].tolist(), expected)
+
+    def test_first_snapshot_rejects_changed_inventory(self):
+        stream = self.stream()
+        (self.root / "extra.bin").write_bytes(self.first.read_bytes())
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            stream.next_batch(1)
+        self.assertEqual(stream.global_window_cursor, 0)
+
+    def test_first_snapshot_rejects_growth_even_with_same_window_count(self):
+        stream = self.stream()
+        with self.first.open("ab") as f:
+            f.write(bytes(2))
+        with self.assertRaisesRegex(ValueError, "size changed"):
+            stream.state_dict()
+
+    def test_partial_uint16_rejected_before_mapping(self):
+        with self.second.open("ab") as f:
+            f.write(bytes(1))
+        with self.assertRaisesRegex(ValueError, "odd byte"):
+            self.stream()
+
     def test_new_file_after_construction(self):
         stream = self.stream()
         state = stream.state_dict()

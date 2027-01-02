@@ -329,11 +329,16 @@ class SidecarTokenStream:
             )
 
         self._mmap_cache: Dict[int, np.ndarray] = {}
+        self._file_sizes: List[int] = []
         self._file_windows: List[int] = []
         self._total_windows: int = 0
         if self.shard_files:
             for p in self.shard_files:
-                n_toks = int(p.stat().st_size // 2)  # uint16 = 2 bytes/token
+                size = p.stat().st_size
+                if size % 2:
+                    raise ValueError(f"Shard {p.name!r} has an odd byte count for uint16 tokens")
+                self._file_sizes.append(size)
+                n_toks = size // 2
                 n_win = max(0, (n_toks - 1) // self.seq_len)
                 self._file_windows.append(n_win)
             self._total_windows = sum(self._file_windows)
@@ -356,6 +361,13 @@ class SidecarTokenStream:
         )
 
     def _hash_shards(self) -> Dict[str, str]:
+        # The cursor indexes a window map built at construction. Even correct
+        # checkpoint hashes cannot validate a map built from different lengths.
+        if self._discover_shards() != self.shard_files:
+            raise ValueError(f"Shard inventory changed for stream {self.name!r}")
+        for path, size in zip(self.shard_files, self._file_sizes):
+            if path.stat().st_size != size:
+                raise ValueError(f"Shard size changed for {path.name!r}. Rebuild the stream.")
         if self._shard_dir is None:
             return {}
         return {
@@ -461,8 +473,6 @@ class SidecarTokenStream:
             )
         # Re-read every file on restore, even when reusing a stream instance.
         # Relative paths permit relocation and distinguish duplicate basenames.
-        if self._discover_shards() != self.shard_files:
-            raise ValueError(f"Shard inventory changed for stream {self.name!r}")
         saved_hashes = state.get("shard_sha256")
         if self.shard_files and not isinstance(saved_hashes, dict):
             raise ValueError(
