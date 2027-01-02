@@ -1086,8 +1086,10 @@ def _safe_resolve_under(root: Path, rel_path: str) -> Path:
     return cand
 
 
-def verify_sidecar_shards(output_dir: str | Path) -> Dict[str, Any]:
-    """Audit an existing packed output directory; returns pass/fail receipt."""
+def verify_sidecar_shards(
+    output_dir: str | Path, *, require_quarantine: bool = False
+) -> Dict[str, Any]:
+    """Audit a pack. The P0-6 policy check reads the manifest, without reclassifying text."""
     out_root = Path(output_dir).resolve()
     errors: List[str] = []
     manifest_path = out_root / "shard_manifest.json"
@@ -1106,6 +1108,19 @@ def verify_sidecar_shards(output_dir: str | Path) -> Dict[str, Any]:
             "output_dir": str(out_root),
             "errors": [f"Failed to parse shard_manifest.json: {exc}"],
         }
+
+    if not isinstance(manifest, dict):
+        return {
+            "verified": False,
+            "output_dir": str(out_root),
+            "errors": ["Expected a JSON object in shard_manifest.json"],
+        }
+
+    # Keep unknown distinct from disabled. JSON 0 must not count as false.
+    allow_stranger = manifest.get("allow_stranger_domain")
+    declared_quarantine = not allow_stranger if isinstance(allow_stranger, bool) else None
+    if require_quarantine and declared_quarantine is not True:
+        errors.append("P0-6 quarantine required: expected allow_stranger_domain=false in manifest")
 
     # 1. Domain, kind, tokenizer & vault SHA-256, and 0.0% overlap check
     try:
@@ -1287,6 +1302,8 @@ def verify_sidecar_shards(output_dir: str | Path) -> Dict[str, Any]:
         "output_dir": str(out_root),
         "domain": manifest.get("domain"),
         "domain_kind": domain_kind,
+        "quarantine_required": require_quarantine,
+        "quarantine_declared_enabled": declared_quarantine,
         "checked_shards": checked_shards,
         "train_shards": len(train_shards),
         "val_shards": len(val_shards),
@@ -1380,6 +1397,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Disable P0-6 bio_med & hardware_rtl_verilog quarantine (ONLY when intentionally building a bio_med/RTL pack).",
     )
     p.add_argument(
+        "--require-quarantine",
+        action="store_true",
+        help="With --verify-only, require an explicit JSON false for allow_stranger_domain. "
+             "Checks the recorded P0-6 policy, not the underlying source text.",
+    )
+    p.add_argument(
         "--verify-only",
         default=None,
         help="Audit an existing packed output directory (SHA-256s, BOS/EOS offsets, SPDX, 0%% vault overlap, SidecarTokenStream) and exit 0 iff PASS.",
@@ -1391,8 +1414,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
 
+    if args.require_quarantine and (not args.verify_only or args.allow_stranger_domain):
+        parser.error("--require-quarantine requires --verify-only and conflicts with --allow-stranger-domain")
+
     if args.verify_only:
-        receipt = verify_sidecar_shards(args.verify_only)
+        receipt = verify_sidecar_shards(args.verify_only, require_quarantine=args.require_quarantine)
         print(json.dumps(receipt, indent=2))
         return 0 if receipt["verified"] else 1
 
