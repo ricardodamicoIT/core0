@@ -1116,6 +1116,8 @@ class Core0LoopedTrunk(nn.Module):
         bus_mixer: Optional[Any] = None,
         return_diagnostics: bool = False,
         generator: Optional[torch.Generator] = None,
+        custom_attn_mask: Optional[Any] = None,
+        return_coda_hidden: bool = False,
     ) -> Union[Tuple[torch.Tensor, torch.Tensor], Tuple[torch.Tensor, torch.Tensor, Dict[str, Any]]]:
         """Run 2+4+2 looped forward pass and return ``(u_out [B, S, d_emb], h0 [B, S, H])``
         (or ``(u_out, h0, diagnostics)`` when ``return_diagnostics=True``).
@@ -1150,7 +1152,12 @@ class Core0LoopedTrunk(nn.Module):
         doc_ids: Optional[torch.Tensor] = None
         attn_mask: Optional[Any] = None
         resolved_eod_backend: Optional[str] = None
-        if eod_mask_on:
+        if custom_attn_mask is not None:
+            attn_mask = custom_attn_mask
+            resolved_eod_backend = "custom"
+            if eod_mask_on:
+                doc_ids = build_eod_doc_ids(token_ids, eod_token_id=self.config.eod_token_id)
+        elif eod_mask_on:
             doc_ids = build_eod_doc_ids(token_ids, eod_token_id=self.config.eod_token_id)
             attn_mask, resolved_eod_backend = build_eod_attention_mask(
                 doc_ids,
@@ -1445,6 +1452,8 @@ class Core0LoopedTrunk(nn.Module):
                 "engram_dropped_frac": round(engram_dropped_frac, 6),
                 "eod_attn_backend": resolved_eod_backend,
             }
+            if return_coda_hidden:
+                diag["h_coda"] = state
             return u_out, h0, diag
         return u_out, h0
 

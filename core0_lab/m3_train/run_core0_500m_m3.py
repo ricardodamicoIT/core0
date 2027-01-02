@@ -1225,6 +1225,9 @@ class Phase0FastPhase1Session:
         stochastic_r_probs: Optional[Tuple[float, ...]] = None,
         cosine_cooldown_steps: int = 0,
         cosine_min_lr_ratio: float = 0.05,
+        z_loss_weight: float = 0.0,
+        exempt_bus_abi_wd: bool = False,
+        cold_row_engram_lr: bool = False,
     ) -> None:
         from core0_lab.rdna4_speedup.phase0_lossless import (
             AsyncPinnedShardPrefetcher,
@@ -1269,6 +1272,9 @@ class Phase0FastPhase1Session:
         self.engram_dropout = float(engram_dropout)
         self.cosine_cooldown_steps = max(0, int(cosine_cooldown_steps))
         self.cosine_min_lr_ratio = float(cosine_min_lr_ratio)
+        self.z_loss_weight = float(z_loss_weight)
+        self.exempt_bus_abi_wd = bool(exempt_bus_abi_wd)
+        self.cold_row_engram_lr = bool(cold_row_engram_lr)
         self._cooldown_start_step: Optional[int] = None
         self.optimizer_type: str = "subspace_split_muon" if self.use_muon else "adamw"
         self.ocp_fp8_audit: Optional[Dict[str, Any]] = None
@@ -1375,6 +1381,22 @@ class Phase0FastPhase1Session:
         _canonicalize_mixture_scheduler(self.mixture_scheduler)
 
         self.embed_head_params, self.trunk_block_params = partition_trunk_parameters(self.trunk)
+
+        # Optional Arm A / Arm B hooks (strictly opt-in; 0 overhead when default False/0.0!)
+        self._bus_abi_wd_exemptor: Optional[Any] = None
+        if self.exempt_bus_abi_wd:
+            from core0_lab.m3_train.force_multipliers import exempt_bus_abi_weight_decay
+
+            self._bus_abi_wd_exemptor = exempt_bus_abi_weight_decay(
+                self.trunk, self.optimizer, exempt_entire_embed_group=False
+            )
+        self._cold_row_controller: Optional[Any] = None
+        if self.cold_row_engram_lr:
+            from core0_lab.m3_train.force_multipliers import ColdRowEngramLRController
+
+            self._cold_row_controller = ColdRowEngramLRController.from_engram(
+                self.engram, lat_slot_token_id=int(self._base_trunk_cfg.lat_slot_token_id)
+            )
 
         # 6. Full torch.compile(trunk.forward_hidden) on CUDA/ROCm when enabled
         self.fwd_hidden_fn: Any = self.trunk.forward_hidden
@@ -1691,12 +1713,26 @@ class Phase0FastPhase1Session:
                         num_loops=cur_num_loops,
                         e_tier1=e_t1,
                     )
-                ce = chunked_factorized_ce_loss(
-                    u_out,
-                    self.trunk.embed_tokens.weight,
-                    targets,
-                    chunk_size=self.preset.chunk_ce_size,
-                )
+                if self.z_loss_weight > 0.0:
+                    from core0_lab.m3_train.force_multipliers import (
+                        chunked_factorized_ce_with_zloss_and_entropy,
+                    )
+
+                    ce_res = chunked_factorized_ce_with_zloss_and_entropy(
+                        u_out,
+                        self.trunk.embed_tokens.weight,
+                        targets,
+                        chunk_size=self.preset.chunk_ce_size,
+                        z_loss_weight=self.z_loss_weight,
+                    )
+                    ce = ce_res["loss"]
+                else:
+                    ce = chunked_factorized_ce_loss(
+                        u_out,
+                        self.trunk.embed_tokens.weight,
+                        targets,
+                        chunk_size=self.preset.chunk_ce_size,
+                    )
             (ce * inv_ga).backward()
             ce_acc_dev.add_(ce.detach().float(), alpha=inv_ga)
 
@@ -1709,14 +1745,28 @@ class Phase0FastPhase1Session:
             max_norm_embed=1.0,
             max_norm_trunk=1.0,
         )
+        if self._bus_abi_wd_exemptor is not None:
+            self._bus_abi_wd_exemptor.pre_step()
         self.optimizer.step()
-        self.engram.step_ema_rmsprop(
-            lr=self.preset.engram_lr,
-            beta2=0.999,
-            grad_clip_norm=1.0,
-            stochastic_rounding=True,
-            use_kahan=True,
-        )
+        if self._bus_abi_wd_exemptor is not None:
+            self._bus_abi_wd_exemptor.post_step()
+        if self._cold_row_controller is not None:
+            self._cold_row_controller.step_engram(
+                self.engram,
+                lr=self.preset.engram_lr,
+                beta2=0.999,
+                grad_clip_norm=1.0,
+                stochastic_rounding=True,
+                use_kahan=True,
+            )
+        else:
+            self.engram.step_ema_rmsprop(
+                lr=self.preset.engram_lr,
+                beta2=0.999,
+                grad_clip_norm=1.0,
+                stochastic_rounding=True,
+                use_kahan=True,
+            )
 
         self.global_step = next_step
         self.total_tokens += self.world_size * ga * self.preset.micro_batch_size * self.preset.seq_len
@@ -2212,6 +2262,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     p.add_argument("--stochastic-r-probs", type=str, default=None, help="e.g. '0.15,0.40,0.20,0.15,0.10'")
     p.add_argument("--cosine-cooldown-steps", type=int, default=0)
     p.add_argument("--cosine-min-lr-ratio", type=float, default=0.05)
+    p.add_argument("--z-loss-weight", type=float, default=0.0)
+    p.add_argument("--exempt-bus-abi-wd", action=argparse.BooleanOptionalAction, default=False)
+    p.add_argument("--cold-row-engram-lr", action=argparse.BooleanOptionalAction, default=False)
     p.add_argument("--muon-ns-steps", type=int, default=5)
     p.add_argument(
         "--muon-ns-mode",
@@ -2497,6 +2550,9 @@ def run_m3_training(args: argparse.Namespace) -> Dict[str, Any]:
                     stochastic_r_probs=stoch_r_probs,
                     cosine_cooldown_steps=int(getattr(args, "cosine_cooldown_steps", 0)),
                     cosine_min_lr_ratio=float(getattr(args, "cosine_min_lr_ratio", 0.05)),
+                    z_loss_weight=float(getattr(args, "z_loss_weight", 0.0)),
+                    exempt_bus_abi_wd=bool(getattr(args, "exempt_bus_abi_wd", False)),
+                    cold_row_engram_lr=bool(getattr(args, "cold_row_engram_lr", False)),
                 )
                 del tier1_engram
                 loaded_m3_meta = p0_session.load_from_checkpoint_dict(preloaded_ck)
@@ -2634,6 +2690,9 @@ def run_m3_training(args: argparse.Namespace) -> Dict[str, Any]:
                     stochastic_r_probs=stoch_r_probs,
                     cosine_cooldown_steps=int(getattr(args, "cosine_cooldown_steps", 0)),
                     cosine_min_lr_ratio=float(getattr(args, "cosine_min_lr_ratio", 0.05)),
+                    z_loss_weight=float(getattr(args, "z_loss_weight", 0.0)),
+                    exempt_bus_abi_wd=bool(getattr(args, "exempt_bus_abi_wd", False)),
+                    cold_row_engram_lr=bool(getattr(args, "cold_row_engram_lr", False)),
                 )
                 del tier1_engram
                 if bool(getattr(args, "reset_unused_abi_tokens", False)):
