@@ -41,12 +41,14 @@ import argparse
 import gzip
 import hashlib
 import json
+import math
 import random
 import re
 import resource
 import sys
 import time
 from collections import Counter, deque
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Sequence, Set, Tuple
 
@@ -1086,6 +1088,16 @@ def _safe_resolve_under(root: Path, rel_path: str) -> Path:
     return cand
 
 
+def _manifest_float(raw: str) -> float:
+    """Keep receipts JSON-safe and never round a nonzero overlap down to zero."""
+    value = float(raw)
+    if not math.isfinite(value):
+        raise ValueError(f"Non-finite manifest number: {raw!r}")
+    if value == 0.0 and not Decimal(raw).is_zero():
+        raise ValueError(f"Manifest number underflows to zero: {raw!r}")
+    return value
+
+
 def _unique_manifest_object(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
     """Reject repeated names at every nesting level before JSON can discard evidence."""
     obj: Dict[str, Any] = {}
@@ -1114,6 +1126,8 @@ def verify_sidecar_shards(
         manifest = json.loads(
             manifest_path.read_text(encoding="utf-8"),
             object_pairs_hook=_unique_manifest_object,
+            parse_float=_manifest_float,
+            parse_constant=_manifest_float,
         )
     except Exception as exc:
         return {
@@ -1153,10 +1167,10 @@ def verify_sidecar_shards(
         errors.append(
             f"vault_signatures_sha256 mismatch: {manifest.get('vault_signatures_sha256')!r} != {EXPECTED_VAULT_SHA256!r}"
         )
-    if float(manifest.get("sealed_vault_overlap_rate", -1.0)) != 0.0:
-        errors.append(
-            f"sealed_vault_overlap_rate must be 0.0, got {manifest.get('sealed_vault_overlap_rate')!r}"
-        )
+    overlap = manifest.get("sealed_vault_overlap_rate")
+    # A JSON boolean is an int subclass in Python. Do not coerce strings either.
+    if type(overlap) not in (int, float) or overlap != 0:
+        errors.append(f"sealed_vault_overlap_rate must be numeric zero, got {overlap!r}")
     if int(manifest.get("bos_token_id", -1)) != TOK_BOS or int(manifest.get("eos_token_id", -1)) != TOK_EOS:
         errors.append("Manifest bos_token_id / eos_token_id mismatch (expected 65472 / 65473)")
 

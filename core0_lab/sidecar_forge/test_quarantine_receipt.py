@@ -96,6 +96,39 @@ class QuarantineReceiptTests(unittest.TestCase):
         self.assertIn("sealed_vault_overlap_rate", result["errors"][0])
         self.stream.assert_not_called()
 
+    def test_overlap_requires_a_numeric_zero(self):
+        for value in (False, True, "0", "0.0", None, [], {}, 1e-30):
+            with self.subTest(value=value):
+                self.manifest["sealed_vault_overlap_rate"] = value
+                rc, result = self.verify()
+                self.assertEqual(rc, 1)
+                self.assertFalse(result["verified"])
+                self.assertIn("sealed_vault_overlap_rate", result["errors"][0])
+        self.stream.assert_not_called()
+
+    def test_invalid_overlap_literals_fail_before_stream(self):
+        self.manifest["allow_stranger_domain"] = False
+        key = '"sealed_vault_overlap_rate": '
+        raw = json.dumps(self.manifest)
+        self.assertIn(key + "0.0", raw)
+        for literal in ("1e-500", "-1e-500", "1e500", "NaN", "Infinity", "-Infinity"):
+            with self.subTest(literal=literal):
+                rc, result = self.verify_json(
+                    raw.replace(key + "0.0", key + literal), "--require-quarantine"
+                )
+                self.assertEqual(rc, 1)
+                self.assertFalse(result["verified"])
+                json.dumps(result, allow_nan=False)
+        self.stream.assert_not_called()
+
+    def test_numeric_zero_remains_valid(self):
+        for value in (0, 0.0, -0.0):
+            with self.subTest(value=value):
+                self.manifest["sealed_vault_overlap_rate"] = value
+                rc, result = self.verify()
+                self.assertEqual(rc, 0, result)
+                self.assertTrue(result["sidecar_token_stream_ok"])
+
     def test_malformed_manifest_is_reported(self):
         self.manifest = []
         rc, result = self.verify("--require-quarantine")
