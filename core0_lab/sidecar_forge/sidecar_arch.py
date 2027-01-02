@@ -69,7 +69,7 @@ from core0_lab.pack_forge.rezero_moe_sidecar import (
 )
 from core0_lab.pack_forge.trunk_backbone import (
     Core0LoopedTrunk,
-    build_eod_causal_attn_mask,
+    build_eod_attention_mask,
     build_eod_doc_ids,
 )
 from core0_lab.rdna4_speedup.phase0_lossless import (
@@ -1863,13 +1863,20 @@ def compute_sidecar_weights_sha256(
 
 def _sidecar_eod_context(
     trunk: Core0LoopedTrunk, tokens: torch.Tensor
-) -> Tuple[Optional[int], Optional[torch.Tensor], Optional[torch.Tensor]]:
+) -> Tuple[Optional[int], Optional[torch.Tensor], Optional[Any]]:
     """Use the same EOS convention for attention, Tier-1 and Tier-2 lookbacks."""
     if not trunk.config.eod_doc_masking:
         return None, None, None
     eos_id = int(trunk.config.eod_token_id)
     doc_ids = build_eod_doc_ids(tokens, eod_token_id=eos_id)
-    return eos_id, doc_ids, build_eod_causal_attn_mask(doc_ids)
+    # Calibration and frozen training must share the trunk's backend policy,
+    # including its dense fallback. The Flex mask is not a Tensor.
+    attn_mask, _ = build_eod_attention_mask(
+        doc_ids,
+        backend=trunk.config.eod_attn_backend,
+        head_dim=trunk.config.head_dim,
+    )
+    return eos_id, doc_ids, attn_mask
 
 
 @torch.no_grad()
