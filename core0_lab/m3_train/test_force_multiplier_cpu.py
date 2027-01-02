@@ -71,6 +71,8 @@ from core0_lab.sidecar_forge.sidecar_force_multipliers import (
     Core0FourBlockGraft,
     LowReplayAnchorSilence,
     SafeCausalResidualFocus,
+    cancellation_free_kl_div,
+    cancellation_free_log_softmax,
     chunked_full_vocab_kl_loss,
     estimate_sidecar_vram_budget,
     eval_tier2_counterfactual,
@@ -726,6 +728,213 @@ class TestForceMultipliersCPU(unittest.TestCase):
         self.assertGreater(v15b_3090_unsharded["sidecar_params_grads_opt_gib"], 22.0)
         self.assertFalse(v15b_r9700_unsharded["fits_ceiling"])
         self.assertTrue(v15b_r9700_2gpu_z1["fits_ceiling"])
+
+    # ------------------------------------------------------------------
+    # 9. Barron et al. (arXiv:2610.31642v3, Eq. 9) Cancellation-Free KL
+    #    Improve-Then-Test-Both vs Standard KL & FP64 Ground Truth
+    # ------------------------------------------------------------------
+    def test_09_barron_cancellation_free_kl_and_arm_sb_integration(self) -> None:
+        torch.manual_seed(2026)
+
+        def _fp64_exact_kl_and_grad(z_s_f32: torch.Tensor, z_t_f32: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+            z_s64 = z_s_f32.detach().to(torch.float64).requires_grad_(True)
+            z_t64 = z_t_f32.detach().to(torch.float64)
+            log_p64 = F.log_softmax(z_t64, dim=-1)
+            p64 = log_p64.exp()
+            log_q64 = F.log_softmax(z_s64, dim=-1)
+            kl64 = (p64 * (log_p64 - log_q64)).sum(dim=-1)
+            (g64,) = torch.autograd.grad(kl64.sum(), z_s64)
+            return kl64.detach(), g64.detach()
+
+        def _std_fp32_kl_and_grad(z_s_f32: torch.Tensor, z_t_f32: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+            z_s = z_s_f32.detach().clone().requires_grad_(True)
+            log_p = F.log_softmax(z_t_f32.detach(), dim=-1)
+            p = log_p.exp()
+            log_q = F.log_softmax(z_s, dim=-1)
+            kl = (p * (log_p - log_q)).sum(dim=-1).clamp_min(0.0)
+            (g,) = torch.autograd.grad(kl.sum(), z_s)
+            return kl.detach(), g.detach()
+
+        def _barron_asis_fp32_kl_and_grad(z_s_f32: torch.Tensor, z_t_f32: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+            # External As-Is (Barron Eq. 9 verbatim with sum(p * expm1(d)) & p*(log_p - log_q) fwd)
+            z_s = z_s_f32.detach().float()
+            z_t = z_t_f32.detach().float()
+            log_q = cancellation_free_log_softmax(z_s)
+            log_p = cancellation_free_log_softmax(z_t)
+            q = torch.exp(log_q)
+            p = torch.exp(log_p)
+            delta = z_s - z_t
+            d = delta - (p * delta).sum(dim=-1, keepdim=True)
+            s_lr = d - torch.log1p((p * torch.expm1(d)).sum(dim=-1, keepdim=True).clamp_min(0.0))
+            u = torch.where(s_lr.abs() < 1.0, p * torch.expm1(s_lr), q - p)
+            g = u - q * u.sum(dim=-1, keepdim=True)
+            kl = (p * (log_p - log_q)).sum(dim=-1).clamp_min(0.0)
+            return kl, g
+
+        def _cf_fp32_kl_and_grad(z_s_f32: torch.Tensor, z_t_f32: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+            z_s = z_s_f32.detach().clone().requires_grad_(True)
+            kl = cancellation_free_kl_div(z_s, z_t_f32.detach())
+            (g,) = torch.autograd.grad(kl.sum(), z_s)
+            return kl.detach(), g.detach()
+
+        # 9a. Exact z_S == z_T: assert exact 0.0 max gradient norm AND exact 0.0 forward KL!
+        z_eq = torch.randn(8, 2048, dtype=torch.float32) * 3.0
+        z_eq[:, 0] += 20.0  # Include confident margin regime where F.log_softmax collapses!
+        kl_std_eq, g_std_eq = _std_fp32_kl_and_grad(z_eq, z_eq)
+        kl_cf_eq, g_cf_eq = _cf_fp32_kl_and_grad(z_eq, z_eq)
+        self.assertEqual(float(g_cf_eq.abs().max().item()), 0.0)
+        self.assertEqual(float(kl_cf_eq.abs().max().item()), 0.0)
+
+        # 9b. Tiny perturbation z_S = z_T + 1e-7 * noise (FP32 vs FP64 exact ground truth)
+        #     Compare Baseline (Standard) -> External As-Is -> Our Improved cancellation_free_kl_div
+        z_t_tiny = torch.randn(16, 1024, dtype=torch.float32) * 2.0
+        eps_noise = torch.randn_like(z_t_tiny) * 1e-7
+        z_s_tiny = z_t_tiny + eps_noise
+
+        kl_ref_tiny, g_ref_tiny = _fp64_exact_kl_and_grad(z_s_tiny, z_t_tiny)
+        kl_std_tiny, g_std_tiny = _std_fp32_kl_and_grad(z_s_tiny, z_t_tiny)
+        kl_asis_tiny, g_asis_tiny = _barron_asis_fp32_kl_and_grad(z_s_tiny, z_t_tiny)
+        kl_cf_tiny, g_cf_tiny = _cf_fp32_kl_and_grad(z_s_tiny, z_t_tiny)
+
+        g_ref_norm = float(g_ref_tiny.norm().item())
+        std_rel_l2 = float((g_std_tiny.double() - g_ref_tiny).norm().item()) / g_ref_norm
+        asis_rel_l2 = float((g_asis_tiny.double() - g_ref_tiny).norm().item()) / g_ref_norm
+        cf_rel_l2 = float((g_cf_tiny.double() - g_ref_tiny).norm().item()) / g_ref_norm
+        cf_sum_g_max = float(g_cf_tiny.sum(dim=-1).abs().max().item())
+        std_sum_g_max = float(g_std_tiny.sum(dim=-1).abs().max().item())
+
+        # Independent FP64 exact forward KL for tiny d ~ 1e-7 (where even naive FP64
+        # p*(log_p - log_q) suffers ~9% cancellation because KL ~ 4e-15 is ~18 FP64 ULPs!):
+        # KL(p || q) = log1p(sum_j p_j (e^{d_j} - 1 - d_j)) = log1p(sum_j p_j (d_j^2/2 + d_j^3/6 + O(d^4))).
+        p64_tiny = F.softmax(z_t_tiny.double(), dim=-1)
+        delta64_tiny = z_s_tiny.double() - z_t_tiny.double()
+        d64_tiny = delta64_tiny - (p64_tiny * delta64_tiny).sum(dim=-1, keepdim=True)
+        kl_exact64_tiny = torch.log1p(
+            (p64_tiny * (0.5 * d64_tiny.pow(2) + (1.0 / 6.0) * d64_tiny.pow(3))).sum(dim=-1)
+        )
+        kl_exact_norm = float(kl_exact64_tiny.norm().item())
+        std_kl_rel = float((kl_std_tiny.double() - kl_exact64_tiny).norm().item()) / kl_exact_norm
+        asis_kl_rel = float((kl_asis_tiny.double() - kl_exact64_tiny).norm().item()) / kl_exact_norm
+        naive64_kl_rel = float((kl_ref_tiny - kl_exact64_tiny).norm().item()) / kl_exact_norm
+        cf_kl_rel = float((kl_cf_tiny.double() - kl_exact64_tiny).norm().item()) / kl_exact_norm
+
+        self.assertLess(cf_rel_l2, 1e-3, f"CF grad rel L2 too high: {cf_rel_l2:.3e}")
+        self.assertLess(cf_sum_g_max, 1e-12, f"CF |sum(g)| too high: {cf_sum_g_max:.3e}")
+        self.assertLess(cf_rel_l2 * 100.0, std_rel_l2, f"CF ({cf_rel_l2:.3e}) should beat std ({std_rel_l2:.3e}) decisively")
+        # Our improved _expm1_minus_x forward KL in FP32 beats Standard, As-Is, AND even naive FP64!
+        self.assertLess(cf_kl_rel, 1e-5, f"CF forward KL rel error too high: {cf_kl_rel:.3e}")
+        self.assertLess(cf_kl_rel * 1000.0, naive64_kl_rel)
+        self.assertLess(cf_kl_rel * 1000.0, asis_kl_rel)
+
+        # 9c. Extreme large-margin |s_k| >= 1, confident m = 20.0, AND overflow-guard d > 88.7 regime!
+        z_t_m20 = torch.zeros(4, 1024, dtype=torch.float32)
+        z_t_m20[:, 0] = 20.0
+        z_s_m20 = z_t_m20.clone()
+        z_s_m20[:, 1] += 2.5  # |s_1| >= 1.0 in confident m=20 regime
+        z_s_m20[:, 2] -= 2.5
+        z_s_m20[:, 3] += 0.2  # |s_3| < 1.0 in confident m=20 regime
+        kl_ref_m20, g_ref_m20 = _fp64_exact_kl_and_grad(z_s_m20, z_t_m20)
+        kl_std_m20, g_std_m20 = _std_fp32_kl_and_grad(z_s_m20, z_t_m20)
+        kl_cf_m20, g_cf_m20 = _cf_fp32_kl_and_grad(z_s_m20, z_t_m20)
+
+        self.assertTrue(bool(torch.isfinite(kl_cf_m20).all().item()))
+        self.assertTrue(bool(torch.isfinite(g_cf_m20).all().item()))
+        m20_sum_g = float(g_cf_m20.sum(dim=-1).abs().max().item())
+        m20_cf_rel = float((g_cf_m20.double() - g_ref_m20).norm().item()) / float(g_ref_m20.norm().item())
+        m20_std_rel = float((g_std_m20.double() - g_ref_m20).norm().item()) / float(g_ref_m20.norm().item())
+        self.assertLess(m20_sum_g, 1e-6)
+        self.assertLess(m20_cf_rel, 1e-4, f"m=20 CF grad rel err too high: {m20_cf_rel:.3e}")
+        # Verify Standard collapses argmax logit grad at m=20 while CF stays exact!
+        self.assertLess(m20_cf_rel * 100.0, m20_std_rel)
+
+        # Extreme d > 88.7 overflow guard (where unguarded expm1(d) overflows FP32 to inf/NaN!)
+        z_t_ovf = torch.zeros(2, 256, dtype=torch.float32)
+        z_t_ovf[:, 0] = 20.0
+        z_t_ovf[:, 1] = -100.0
+        z_s_ovf = z_t_ovf.clone()
+        z_s_ovf[:, 1] = 10.0  # delta_1 = +110.0 > 88.7!
+        kl_ref_ovf, g_ref_ovf = _fp64_exact_kl_and_grad(z_s_ovf, z_t_ovf)
+        kl_asis_ovf, g_asis_ovf = _barron_asis_fp32_kl_and_grad(z_s_ovf, z_t_ovf)
+        kl_cf_ovf, g_cf_ovf = _cf_fp32_kl_and_grad(z_s_ovf, z_t_ovf)
+        self.assertTrue(bool(torch.isfinite(kl_cf_ovf).all().item()))
+        self.assertTrue(bool(torch.isfinite(g_cf_ovf).all().item()))
+        ovf_sum_g = float(g_cf_ovf.sum(dim=-1).abs().max().item())
+        ovf_rel = float((g_cf_ovf.double() - g_ref_ovf).norm().item()) / float(g_ref_ovf.norm().item())
+        self.assertLess(ovf_sum_g, 1e-6)
+        self.assertLess(ovf_rel, 1e-4)
+
+        # Verify cancellation_free_log_softmax accuracy at m = 20.0 vs F.log_softmax collapse
+        ls_ref = F.log_softmax(z_t_m20.double(), dim=-1)
+        ls_cf = cancellation_free_log_softmax(z_t_m20)
+        ls_std = F.log_softmax(z_t_m20, dim=-1)
+        ls_std_rel = abs(float(ls_std[0, 0].item()) - float(ls_ref[0, 0].item())) / abs(float(ls_ref[0, 0].item()))
+        ls_cf_rel = abs(float(ls_cf[0, 0].item()) - float(ls_ref[0, 0].item())) / abs(float(ls_ref[0, 0].item()))
+        self.assertGreater(ls_std_rel, 0.10)  # Standard loses >10% precision on V=1024 @ m=20
+        self.assertLess(ls_cf_rel, 1e-5)
+
+        # Single runner-up at m = 20.0 -> sum_{j != max} exp(-20) = 2.06e-9 < 2^-24 -> total collapse!
+        z_collapse = torch.tensor([[20.0, 0.0, -10.0, -10.0]], dtype=torch.float32)
+        ls_col_ref = F.log_softmax(z_collapse.double(), dim=-1)
+        ls_col_std = F.log_softmax(z_collapse, dim=-1)
+        ls_col_cf = cancellation_free_log_softmax(z_collapse)
+        self.assertEqual(float(ls_col_std[0, 0].item()), 0.0)  # Total Softmax Collapse to 0.0!
+        ls_col_cf_rel = abs(float(ls_col_cf[0, 0].item()) - float(ls_col_ref[0, 0].item())) / abs(float(ls_col_ref[0, 0].item()))
+        self.assertLess(ls_col_cf_rel, 1e-5)
+
+        # 9d. LowReplayAnchorSilence (Arm SB) integration test:
+        #     Zero-delta sidecar (p_theta == p_0) -> 0 NaNs, exact 0.0 KL, exact 0.0 anchor gradient!
+        trunk, _ = _make_tiny_trunk_and_engram(vocab_size=256, seed=909)
+        trunk.freeze_for_sidecar()
+        zero_sc = Core0FourBlockGraft.create_zero_init_control(trunk, enable_relevance_gate=True, seed=909)
+        sb_cf = LowReplayAnchorSilence(replay_ratio=0.05, target_drift_nats=0.005, cancellation_free_kl=True)
+        sb_std = LowReplayAnchorSilence(replay_ratio=0.05, target_drift_nats=0.005, cancellation_free_kl=False)
+        self.assertTrue(sb_cf.cancellation_free_kl)
+        self.assertFalse(sb_std.cancellation_free_kl)
+
+        from core0_lab.sidecar_forge.sidecar_arch import forward_frozen_trunk_with_sidecar
+
+        toks_sb = torch.randint(5, 240, (2, 32), dtype=torch.int64)
+        with torch.no_grad():
+            u_base = forward_frozen_trunk_with_sidecar(trunk, toks_sb, sidecar=None, num_loops=2)["u_out"]
+        zero_sc.zero_grad(set_to_none=True)
+        u_stud = forward_frozen_trunk_with_sidecar(trunk, toks_sb, sidecar=zero_sc, num_loops=2)["u_out"]
+        kl_sb = sb_cf.compute_full_vocab_kl_loss(
+            u_stud, u_base, trunk.embed_tokens.weight, chunk_size=16, apply_lambda_kl=True
+        )
+        self.assertTrue(bool(torch.isfinite(kl_sb).item()))
+        self.assertEqual(float(kl_sb.item()), 0.0)
+        kl_sb.backward()
+        max_sb_grad = 0.0
+        for p in zero_sc.parameters():
+            if p.grad is not None:
+                self.assertTrue(bool(torch.isfinite(p.grad).all().item()))
+                max_sb_grad = max(max_sb_grad, float(p.grad.abs().max().item()))
+        self.assertEqual(max_sb_grad, 0.0)
+
+        # Also verify non-zero perturbation on Arm SB produces finite, FP64-accurate anchor gradients
+        sa_sc = Core0FourBlockGraft(trunk, alpha_bus=1e-2, zero_init_out=False, enable_relevance_gate=True, seed=909)
+        sa_sc.zero_grad(set_to_none=True)
+        u_sa = forward_frozen_trunk_with_sidecar(trunk, toks_sb, sidecar=sa_sc, num_loops=2)["u_out"]
+        kl_sa_cf = sb_cf.compute_full_vocab_kl_loss(u_sa, u_base, trunk.embed_tokens.weight, chunk_size=16)
+        kl_sa_std = sb_std.compute_full_vocab_kl_loss(u_sa.detach(), u_base, trunk.embed_tokens.weight, chunk_size=16)
+        self.assertTrue(bool(torch.isfinite(kl_sa_cf).item()))
+        self.assertTrue(bool(torch.isfinite(kl_sa_std).item()))
+        kl_sa_cf.backward()
+        sa_grad_norm = sum(float(p.grad.norm().item()) for p in sa_sc.parameters() if p.grad is not None)
+        self.assertGreater(sa_grad_norm, 0.0)
+
+        print(
+            "\n[BARRON_KL_RECEIPT]"
+            f"\n  exact_eq (m=20):       std_max_g={float(g_std_eq.abs().max().item()):.3e} | cf_max_g={float(g_cf_eq.abs().max().item()):.3e} | cf_kl={float(kl_cf_eq.abs().max().item()):.3e}"
+            f"\n  tiny_1e-7 grad_rel_l2: std={std_rel_l2:.3e} | as_is={asis_rel_l2:.3e} | improved_cf={cf_rel_l2:.3e}"
+            f"\n  tiny_1e-7 sum_g_max:   std={std_sum_g_max:.3e} | improved_cf={cf_sum_g_max:.3e}"
+            f"\n  tiny_1e-7 kl_fwd_rel:  std={std_kl_rel:.3e} | as_is={asis_kl_rel:.3e} | naive_fp64={naive64_kl_rel:.3e} | improved_cf_fp32={cf_kl_rel:.3e}"
+            f"\n  margin_m20 grad_rel:   std={m20_std_rel:.3e} | improved_cf={m20_cf_rel:.3e} | cf_sum_g={m20_sum_g:.3e}"
+            f"\n  margin_m20 log_sm_rel: std_v1024_rel={ls_std_rel:.3e} | cf_v1024_rel={ls_cf_rel:.3e} | std_single_collapsed={float(ls_col_std[0, 0].item()):.1f} | cf_single_rel={ls_col_cf_rel:.3e}"
+            f"\n  overflow_d110:         as_is_finite={bool(torch.isfinite(g_asis_ovf).all().item())} | cf_finite={bool(torch.isfinite(g_cf_ovf).all().item())} | cf_grad_rel={ovf_rel:.3e}"
+            f"\n  arm_sb_zero_delta:     kl={float(kl_sb.item()):.3e} | max_param_grad={max_sb_grad:.3e} | sa_grad_norm={sa_grad_norm:.3e}",
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

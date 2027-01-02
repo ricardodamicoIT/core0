@@ -12,7 +12,8 @@ Track-2 Sidecar Mini-Tournament from ``core0_lab/18_FORCE_MULTIPLIER_TOURNAMENT_
     (asserts step-0 drift < 0.0005 nats while delivering full-rank step-1 grads!).
   - ``SB`` (``LowReplayAnchorSilence`` / S5): Pre-cached Tap zero-delta ``||Delta h||^2 / H``
     + Contextual Relevance Gate ``g_t = hard_sigmoid(w_g^T h_tap0 + b_g)`` +
-    chunked full-vocab ``KL(p_0 || p_theta)`` + dual-updated drift controller
+    chunked full-vocab cancellation-free ``KL(p_0 || p_theta)`` (Barron et al.,
+    ``arXiv:2610.31642v3``, Eq. 9; zero-``one_hot``) + dual-updated drift controller
     targeting <= 0.005 nats worst-suite off-domain drift at 4%-5% replay +
     post-hoc scalar gain ``alpha`` calibration.
   - ``SC`` (``AnalyticalTier2PreSeeder`` / S4): 0-grad Analytical James-Stein
@@ -307,6 +308,160 @@ def verify_graft_step0_drift(
 # ---------------------------------------------------------------------------
 
 
+def cancellation_free_log_softmax(z: torch.Tensor) -> torch.Tensor:
+    """Zero-``one_hot`` cancellation-free log-softmax (Barron et al., ``arXiv:2610.31642v3``).
+
+    Computes ``log_q = (z - z_max) - log1p(sum_{j != i_max} exp(z_j - z_max))``
+    in FP32 (or FP64 if ``z`` is FP64) via index scatter without allocating a
+    ``[C, V]`` ``one_hot`` tensor, eliminating Softmax Collapse at large margins.
+    """
+    work_dtype = torch.float64 if z.dtype == torch.float64 else torch.float32
+    z_f = z.to(work_dtype)
+    if z_f.numel() == 0:
+        return z_f
+    i_max = z_f.argmax(dim=-1, keepdim=True)
+    z_max = z_f.gather(-1, i_max)
+    use_inplace = not (torch.is_grad_enabled() and z_f.requires_grad)
+    shifted = z_f - z_max
+    if use_inplace:
+        shifted.scatter_(-1, i_max, 0.0)
+        exp_others = torch.exp(shifted)
+        exp_others.scatter_(-1, i_max, 0.0)
+    else:
+        shifted = shifted.scatter(-1, i_max, 0.0)
+        exp_others = torch.exp(shifted).scatter(-1, i_max, 0.0)
+    s = exp_others.sum(dim=-1, keepdim=True)
+    return shifted - torch.log1p(s)
+
+
+def _expm1_minus_x(d: torch.Tensor) -> torch.Tensor:
+    """Cancellation-free non-negative ``exp(d) - 1 - d >= 0`` across all finite ``d``."""
+    thresh = 1e-2 if d.dtype == torch.float64 else 0.25
+    small = d.abs() < thresh
+    d_s = torch.where(small, d, torch.zeros_like(d))
+    taylor = (d_s * d_s) * (
+        0.5
+        + d_s
+        * (
+            (1.0 / 6.0)
+            + d_s
+            * (
+                (1.0 / 24.0)
+                + d_s * ((1.0 / 120.0) + d_s * ((1.0 / 720.0) + d_s * (1.0 / 5040.0)))
+            )
+        )
+    )
+    direct = (torch.expm1(d) - d).clamp_min(0.0)
+    return torch.where(small, taylor, direct)
+
+
+class _CancellationFreeKLDivFn(torch.autograd.Function):
+    """Autograd kernel for Barron et al. (``arXiv:2610.31642v3``, Eq. 9) cancellation-free KL.
+
+    Forward returns exact per-row ``KL(p_teacher || p_student)`` in FP32 (or FP64);
+    backward returns the exact zero-sum gradient ``g = ∂KL/∂z_student`` while saving
+    only ``g`` (no ``one_hot``, no intermediate logit/probability graph retention).
+    """
+
+    @staticmethod
+    def forward(
+        ctx: Any,
+        z_student: torch.Tensor,
+        z_teacher: torch.Tensor,
+    ) -> torch.Tensor:
+        orig_dtype = z_student.dtype
+        work_dtype = torch.float64 if orig_dtype == torch.float64 else torch.float32
+        ctx.orig_dtype = orig_dtype
+        if z_student.numel() == 0:
+            if ctx.needs_input_grad[0]:
+                ctx.save_for_backward(torch.empty_like(z_student, dtype=work_dtype))
+            return torch.zeros(z_student.shape[:-1], dtype=work_dtype, device=z_student.device)
+
+        with torch.no_grad():
+            z_s = z_student.detach().to(work_dtype)
+            z_t = z_teacher.detach().to(work_dtype)
+
+            log_q = cancellation_free_log_softmax(z_s)
+            log_p = cancellation_free_log_softmax(z_t)
+            q = torch.exp(log_q)
+            p = torch.exp(log_p)
+
+            delta = z_s - z_t
+            d = delta - (p * delta).sum(dim=-1, keepdim=True)
+
+            # Overflow-safe log(sum_j p_j exp(d_j)):
+            # For d_max <= 80.0 (mathematically incapable of overflowing FP32 since
+            # sum_j p_j = 1 and exp(80) << FLT_MAX), sum_j p_j (expm1(d_j) - d_j) >= 0
+            # eliminates first-order linear cancellation of sum(p * d) in both forward KL
+            # and s_log_ratio. Extreme rows (d_max > 80.0) fall back to exact log_q - log_p
+            # with zero device-host synchronization.
+            d_max = d.amax(dim=-1, keepdim=True)
+            use_small = d_max <= 80.0
+            d_safe = d.clamp(max=80.0)
+            sum_p_quad = (p * _expm1_minus_x(d_safe)).sum(dim=-1, keepdim=True).clamp_min(0.0)
+            log_z_ratio_small = torch.log1p(sum_p_quad)
+
+            kl_small = log_z_ratio_small.squeeze(-1)
+            kl_large = (
+                torch.where(p > 0.0, p * (log_p - log_q), torch.zeros_like(p))
+                .sum(dim=-1)
+                .clamp_min(0.0)
+            )
+            kl_fwd = torch.where(use_small.squeeze(-1), kl_small, kl_large)
+
+            if ctx.needs_input_grad[0]:
+                s_small = d - log_z_ratio_small
+                s_large = log_q - log_p
+                s_log_ratio = torch.where(use_small, s_small, s_large)
+
+                # Clamp s inside expm1 so unselected branch never evaluates expm1(large).
+                s_clamped = s_log_ratio.clamp(-1.0, 1.0)
+                u = torch.where(s_log_ratio.abs() < 1.0, p * torch.expm1(s_clamped), q - p)
+                g = u - q * u.sum(dim=-1, keepdim=True)
+                ctx.save_for_backward(g)
+
+        return kl_fwd
+
+    @staticmethod
+    def backward(ctx: Any, grad_output: torch.Tensor) -> Tuple[Optional[torch.Tensor], None]:
+        if not ctx.needs_input_grad[0]:
+            return None, None
+        (g,) = ctx.saved_tensors
+        grad_z_s = grad_output.to(g.dtype).unsqueeze(-1) * g
+        return grad_z_s.to(ctx.orig_dtype), None
+
+
+def cancellation_free_kl_div(
+    z_student: torch.Tensor,
+    z_teacher: torch.Tensor,
+    *,
+    reduction: str = "none",
+) -> torch.Tensor:
+    """Cancellation-free forward ``KL(p_teacher || p_student)`` (Barron et al., ``arXiv:2610.31642v3``, Eq. 9).
+
+    Eliminates both Softmax Collapse (via zero-``one_hot`` ``cancellation_free_log_softmax``)
+    and ``q - p`` gradient / forward-KL catastrophic cancellation near ``z_student == z_teacher``,
+    while guarding against FP32 ``expm1`` overflow at extreme logit divergences (``d > 80``).
+
+    Args:
+        z_student: Student logits of shape ``[..., V]`` (differentiable).
+        z_teacher: Teacher/base logits of shape ``[..., V]`` (treated as constant target).
+        reduction: ``"none"`` (returns ``[...]``), ``"mean"``, or ``"sum"``.
+    """
+    if z_student.shape != z_teacher.shape:
+        raise ValueError(
+            f"z_student and z_teacher must have identical shapes, got {tuple(z_student.shape)} vs {tuple(z_teacher.shape)}"
+        )
+    kl = _CancellationFreeKLDivFn.apply(z_student, z_teacher)
+    if reduction == "none":
+        return kl
+    if reduction == "mean":
+        return kl.mean()
+    if reduction == "sum":
+        return kl.sum()
+    raise ValueError(f"Unsupported reduction {reduction!r}; expected 'none', 'mean', or 'sum'")
+
+
 def chunked_full_vocab_kl_loss(
     u_student: torch.Tensor,
     u_base: torch.Tensor,
@@ -314,11 +469,14 @@ def chunked_full_vocab_kl_loss(
     *,
     valid_mask: Optional[torch.Tensor] = None,
     chunk_size: int = 2048,
+    cancellation_free: bool = True,
 ) -> torch.Tensor:
     """Exact FULL-vocabulary ``KL(p_0 || p_theta)`` in O(``chunk_size * V``) VRAM.
 
     NEVER uses top-k truncation (catching tail-mass drift!) and NEVER materializes
-    full ``[B*L, V]`` logits outside the chunk loop.
+    full ``[B*L, V]`` logits outside the chunk loop. Uses Barron et al.
+    (``arXiv:2610.31642v3``, Eq. 9) cancellation-free KL by default
+    (``cancellation_free=True``), with opt-out ``False`` for A/B comparison.
     """
     us_flat = u_student.reshape(-1, u_student.shape[-1])
     ub_flat = u_base.detach().reshape(-1, u_base.shape[-1])
@@ -342,11 +500,15 @@ def chunked_full_vocab_kl_loss(
             continue
         with torch.no_grad():
             z0 = F.linear(ub_flat[s0:s1].float(), w_f)
-            log_p0 = F.log_softmax(z0, dim=-1)
-            p0 = log_p0.exp()
         z_th = F.linear(us_flat[s0:s1].float(), w_f)
-        log_pth = F.log_softmax(z_th, dim=-1)
-        kl_tok = (p0 * (log_p0 - log_pth)).sum(dim=-1).clamp(min=0.0)
+        if cancellation_free:
+            kl_tok = cancellation_free_kl_div(z_th, z0)
+        else:
+            with torch.no_grad():
+                log_p0 = F.log_softmax(z0, dim=-1)
+                p0 = log_p0.exp()
+            log_pth = F.log_softmax(z_th, dim=-1)
+            kl_tok = (p0 * (log_p0 - log_pth)).sum(dim=-1).clamp(min=0.0)
         kl_sum = kl_sum + (kl_tok * vm.float()).sum()
 
     return kl_sum / denom
@@ -375,6 +537,7 @@ class LowReplayAnchorSilence:
         lambda_kl_bounds: Tuple[float, float] = (0.1, 20.0),
         delta_l2_weight: float = 1.0,
         gate_silence_weight: float = 0.25,
+        cancellation_free_kl: bool = True,
     ) -> None:
         if not (0.01 <= replay_ratio <= 0.25):
             raise ValueError(f"replay_ratio expected in [0.01, 0.25], got {replay_ratio}")
@@ -385,8 +548,30 @@ class LowReplayAnchorSilence:
         self.lambda_kl_bounds = (float(lambda_kl_bounds[0]), float(lambda_kl_bounds[1]))
         self.delta_l2_weight = float(delta_l2_weight)
         self.gate_silence_weight = float(gate_silence_weight)
+        self.cancellation_free_kl = bool(cancellation_free_kl)
         self.cached_taps: Dict[str, List[torch.Tensor]] = {}
         self.dual_updates: int = 0
+
+    def compute_full_vocab_kl_loss(
+        self,
+        u_student: torch.Tensor,
+        u_base: torch.Tensor,
+        embed_weight: torch.Tensor,
+        *,
+        valid_mask: Optional[torch.Tensor] = None,
+        chunk_size: int = 2048,
+        apply_lambda_kl: bool = False,
+    ) -> torch.Tensor:
+        """Compute chunked full-vocab ``KL(p_0 || p_theta)`` using ``self.cancellation_free_kl``."""
+        kl = chunked_full_vocab_kl_loss(
+            u_student,
+            u_base,
+            embed_weight,
+            valid_mask=valid_mask,
+            chunk_size=chunk_size,
+            cancellation_free=self.cancellation_free_kl,
+        )
+        return (self.lambda_kl * kl) if apply_lambda_kl else kl
 
     @torch.no_grad()
     def cache_neutral_taps(
@@ -498,6 +683,7 @@ class LowReplayAnchorSilence:
         max_worst_kl_nats: float = 0.005,
         chunk_size: int = 1024,
         grid_steps: int = 21,
+        cancellation_free_kl: bool = True,
     ) -> Dict[str, float]:
         """Find largest scalar gain ``alpha in [0, 1]`` keeping worst-suite full-vocab KL <= budget."""
         best_alpha = 0.0
@@ -509,7 +695,13 @@ class LowReplayAnchorSilence:
                 us = u_sidecar_suites[suite_name]
                 u_mix = ub + alpha * (us - ub)
                 kl = float(
-                    chunked_full_vocab_kl_loss(u_mix, ub, embed_weight, chunk_size=chunk_size).item()
+                    chunked_full_vocab_kl_loss(
+                        u_mix,
+                        ub,
+                        embed_weight,
+                        chunk_size=chunk_size,
+                        cancellation_free=cancellation_free_kl,
+                    ).item()
                 )
                 worst_kl = max(worst_kl, kl)
             if worst_kl <= float(max_worst_kl_nats):
