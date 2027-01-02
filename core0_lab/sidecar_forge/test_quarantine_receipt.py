@@ -50,7 +50,10 @@ class QuarantineReceiptTests(unittest.TestCase):
         self.addCleanup(modules.stop)
 
     def verify(self, *flags):
-        (self.root / "shard_manifest.json").write_text(json.dumps(self.manifest), encoding="utf-8")
+        return self.verify_json(json.dumps(self.manifest), *flags)
+
+    def verify_json(self, raw, *flags):
+        (self.root / "shard_manifest.json").write_text(raw, encoding="utf-8")
         out = io.StringIO()
         with redirect_stdout(out):
             rc = packer.main(["--verify-only", str(self.root), *flags])
@@ -98,6 +101,28 @@ class QuarantineReceiptTests(unittest.TestCase):
         rc, result = self.verify("--require-quarantine")
         self.assertEqual(rc, 1)
         self.assertIn("JSON object", result["errors"][0])
+        self.stream.assert_not_called()
+
+    def test_duplicate_keys_cannot_hide_policy_or_shard_conflicts(self):
+        self.manifest["allow_stranger_domain"] = False
+        raw = json.dumps(self.manifest)
+        for name, prefix in [
+            ("allow_stranger_domain", '"allow_stranger_domain": true'),
+            ("sealed_vault_overlap_rate", '"sealed_vault_overlap_rate": 0.5'),
+            ("num_tokens", '"num_tokens": 999'),
+            ("sha256", r'"sha\u003256": "other"'),
+            ("MIT", '"MIT": 1'),
+        ]:
+            # The last value is valid in each case. A last-key-wins reader would pass.
+            key = json.dumps(name) + ":"
+            self.assertEqual(raw.count(key), 1)
+            ambiguous = raw.replace(key, prefix + ", " + key)
+            for flags in ((), ("--require-quarantine",)):
+                with self.subTest(key=name, flags=flags):
+                    rc, result = self.verify_json(ambiguous, *flags)
+                    self.assertEqual(rc, 1)
+                    self.assertFalse(result["verified"])
+                    self.assertIn(f"Duplicate manifest key: {name!r}", result["errors"][0])
         self.stream.assert_not_called()
 
     def test_conflicting_options(self):

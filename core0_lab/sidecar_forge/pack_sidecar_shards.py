@@ -1086,6 +1086,16 @@ def _safe_resolve_under(root: Path, rel_path: str) -> Path:
     return cand
 
 
+def _unique_manifest_object(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
+    """Reject repeated names at every nesting level before JSON can discard evidence."""
+    obj: Dict[str, Any] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"Duplicate manifest key: {key!r}")
+        obj[key] = value
+    return obj
+
+
 def verify_sidecar_shards(
     output_dir: str | Path, *, require_quarantine: bool = False
 ) -> Dict[str, Any]:
@@ -1101,7 +1111,10 @@ def verify_sidecar_shards(
         }
 
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest = json.loads(
+            manifest_path.read_text(encoding="utf-8"),
+            object_pairs_hook=_unique_manifest_object,
+        )
     except Exception as exc:
         return {
             "verified": False,
