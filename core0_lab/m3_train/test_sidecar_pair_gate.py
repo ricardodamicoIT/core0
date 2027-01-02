@@ -2,10 +2,12 @@
 
 import math
 import unittest
+from unittest.mock import patch
 
 import torch
 
 from core0_lab.sidecar_forge.sidecar_force_multipliers import (
+    Core0FourBlockGraft,
     _mean_per_scored_token,
     _pair_suite_passes,
     evaluate_sidecar_pair_worst_suite_drift,
@@ -70,6 +72,32 @@ class TestPairTokenWeighting(unittest.TestCase):
                               ([0.1], [-1]), ([math.nan], [1]), ([math.inf], [1])):
             with self.subTest(counts=counts, means=means), self.assertRaises(ValueError):
                 _mean_per_scored_token(means, counts)
+
+
+class TestSignedPairDrift(unittest.TestCase):
+    def test_worst_nll_is_an_observed_suite_even_when_every_suite_improves(self):
+        from core0_lab.m3_train.test_force_multiplier_cpu import _make_tiny_trunk_and_engram
+
+        with torch.random.fork_rng(devices=[]):
+            trunk, _ = _make_tiny_trunk_and_engram(seed=81)
+            trunk.freeze_for_sidecar()
+            a = Core0FourBlockGraft.create_zero_init_control(trunk, seed=91)
+            b = Core0FourBlockGraft.create_zero_init_control(trunk, seed=92)
+        x = torch.arange(120, 136).reshape(1, 16)
+        suites = {"first": [(x, x + 1)], "second": [(x, x + 2)]}
+        for deltas in ((-0.008, -0.003), (-0.003, -0.008), (-0.008, 0.002), (-0.008, 0.0)):
+            # Control only the two CE readings per suite. Keep the actual pair and KL paths.
+            losses = [torch.tensor(value, dtype=torch.float64)
+                      for delta in deltas for value in (2.0, 2.0 + delta)]
+            with self.subTest(deltas=deltas), patch(
+                "core0_lab.sidecar_forge.sidecar_force_multipliers.chunked_factorized_ce_loss",
+                side_effect=losses,
+            ):
+                result = evaluate_sidecar_pair_worst_suite_drift(trunk, a, b, suites)
+                observed = [result["suites"][name]["pair_nll_drift_nats"] for name in suites]
+                self.assertEqual(observed, list(deltas))
+                self.assertEqual(result["worst_pair_nll_drift_nats"], max(observed))
+                self.assertTrue(result["passed_multi_sidecar_gate"])
 
 
 class TestEmptyPairEvaluation(unittest.TestCase):

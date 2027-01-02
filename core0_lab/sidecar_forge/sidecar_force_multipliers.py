@@ -1188,7 +1188,8 @@ def evaluate_sidecar_pair_worst_suite_drift(
     worst_solo_a_kl = 0.0
     worst_solo_b_kl = 0.0
     worst_pair_kl = 0.0
-    worst_pair_nll_drift = 0.0
+    # NLL deltas are signed. A nonempty set of improvements has a negative maximum.
+    worst_pair_nll_drift = -math.inf
     max_sat = 0.0
     passed = True
 
