@@ -522,11 +522,10 @@ MOUNT_FLAGS=(
 )
 
 TRAIN_CMD=(
-    torchrun
+    bash /workspace/core0_lab/sidecar_forge/torchrun_compat.sh
     --standalone
     --nnodes=1
     --nproc_per_node="${GPUS}"
-    --shutdown-timeout 300
     /workspace/core0_lab/sidecar_forge/train_sidecar_pack.py
     --preset "${PRESET}"
     --pack-name "${PACK_NAME}"
