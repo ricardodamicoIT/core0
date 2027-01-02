@@ -181,13 +181,13 @@ def _normalize_license_list(raw: Any) -> List[str]:
     if isinstance(raw, (list, tuple, set)):
         out: List[str] = []
         for item in raw:
-            if item is not None:
-                s = str(item).strip()
-                if s:
-                    out.append(s)
+            # A missing component makes the whole declaration incomplete.
+            # Never turn ["MIT", null] into a complete MIT declaration.
+            if not isinstance(item, str) or not item.strip():
+                return []
+            out.append(item.strip())
         return out
-    s = str(raw).strip()
-    return [s] if s else []
+    return []
 
 
 def _is_single_spdx_allowed(lic: str, domain_kind: str) -> bool:
@@ -223,8 +223,8 @@ def is_spdx_allowed(raw_license: Any, domain_kind: str) -> Tuple[bool, List[str]
         if "://" in low:
             expanded.append(entry)
         elif "/" in entry and not any(tok in low for tok in ("http", "creativecommons")):
-            parts = [p.strip() for p in entry.split("/") if p.strip()]
-            if not parts:
+            parts = [p.strip() for p in entry.split("/")]
+            if not all(parts):
                 return False, lics
             expanded.extend(parts)
         else:
